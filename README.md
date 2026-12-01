@@ -155,6 +155,24 @@ NON_INTERACTIVE=1 uv run ascii-animation --width 960 --height 540 --seed 0 \
   --loop --loop-fade 0.5 --loop-ease sine -o harbor-fireworks-loop.mp4
 ```
 
+## Glasswater Aquarium
+
+Koi cruise through a planted aquarium alongside angelfish, schooling tetras,
+and cory catfish. Bubbles rise through broken surface light and the plants
+sway in the current. The quiet scene repeats every 24 seconds.
+
+Left-click anywhere in the tank to drop sinking food. Nearby fish investigate
+at their own pace while the rest keep swimming. Tetras dart in for bites,
+koi take wider turns, and cory catfish pick up crumbs near the gravel. Press
+**F** for bright colored glyphs on black, or use the **Mode** button.
+
+```sh
+uv run ascii-animation --no-hud view glasswater
+uv run ascii-animation --display-mode glyphs view glasswater
+NON_INTERACTIVE=1 uv run ascii-animation export glasswater --duration 24 \
+  --fps 30 --loop --loop-ease cut -o glasswater.mp4
+```
+
 ## Convert an image
 
 ```sh

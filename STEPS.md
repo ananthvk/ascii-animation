@@ -236,3 +236,14 @@ This checklist is the continuation point for implementation. Update it as work l
 - [x] Replace the Harbor Fireworks demo with a 15-second MP4 and matching
   looping GIF. Verify that each frame in the 0.5-second sine overlap
   matches its paired opening frame pixel for pixel.
+
+## Bundled scene: Glasswater Aquarium
+
+- [x] Draw a side-view aquarium with four kinds of fish, swaying plants,
+  rising bubbles, and a 24-second ambient loop.
+- [x] Add replayable click-to-feed behavior with staggered approaches,
+  distinct feeding depths, and a gradual return to idle.
+- [x] Use the shared display mode control and brighten the fish with
+  saturated, bold ink in Glyphs mode.
+- [x] Review color and glyph PNGs, text frames, and a scripted feeding
+  contact sheet. Verify the loop seam and export at 30 FPS.

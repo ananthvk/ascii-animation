@@ -362,6 +362,12 @@ Coordinates use the configured logical grid, and events carry the same
 fields described in the input table. Export timestamps refer to clip time,
 while inspection timestamps are scene time. Input gating still applies.
 
+Glasswater shows how to keep an ambient loop and pointer-driven behavior in
+the same model. Its fish, current, and bubbles use a wrapped 24-second phase.
+Food age, reaction delays, and bite cooldowns use absolute simulation time,
+so a feeding click near the seam can carry into the next cycle. The scene
+converts pointer cells into design coordinates before storing the food.
+
 ## Colors, palettes, and fields
 
 `ascii_animation.colors` exposes common named swatches and a read-only
