@@ -1,0 +1,35 @@
+Create a wide, moonlit ASCII landscape in a secluded mountain valley. A bright full moon hangs above a jagged ridge. Below it, a waterfall spills into a quiet pool beside a grassy clearing, where a deer lifts its head toward the moon beneath a great old tree. Keep the scene clear enough to recognize at a glance and rich enough to watch for several minutes.
+
+Foreground
+
+Frame the bottom edge with uneven tufts of grass, a few low ferns, and three rounded rocks half buried in the bank. Give the nearest rock a pale upper edge, a dark underside, and a small patch of moss in its cracks. Let exposed roots curve into the clearing from the left. Leave open stretches of short grass between these details so the deer’s legs and the edge of the pool read clearly. Render grass with sparse commas, apostrophes, and slashes. Use broader, denser marks for the rocks, with a few fine highlights to suggest damp stone.
+
+Middle ground
+
+Place the old tree on the left third of the frame. Its thick trunk forks low, and its longest branch reaches inward above the deer. Build the canopy from uneven clusters of leaves, with gaps where the dark sky shows through. Give the trunk a few broken vertical lines for bark and a narrow moonlit edge along its upper branches.
+
+Set the deer just left of center in a patch of open grass. Show it in profile, facing right, with all four legs readable and its neck extended upward. Give it a clear muzzle, two pointed ears, and a small forked rack of antlers. Keep the marks behind its head sparse so the contour of its face and antlers stays distinct. Trace a thin silver highlight along its brow, neck, and back.
+
+On the right third, let the waterfall descend from a broken rock ledge in a narrow white ribbon. Split the flow around one dark outcrop partway down and bring the strands together again at the base. A low veil of spray hangs over the plunge pool. The near shore curves gently toward the foreground, edged with smooth stones, short reeds, and a few blades of grass bent over the water.
+
+Background
+
+Stack three mountain ridges behind the clearing. Give the nearest ridge a broken profile with a few recognizable conifers at its foot. Render the middle ridge with fewer marks and soften the farthest peaks into faint, irregular lines. A thin band of mist settles in the saddle between two ridges. Place the moon high in the open sky, slightly right of center, with a clean circular outline, a luminous disk, and only a few soft crater marks. Leave plenty of dark sky around it, with a sparse scattering of tiny stars.
+
+Light and atmosphere
+
+Use cool silver moonlight, deep blue-black shadows, muted slate rock, and dark green grass and foliage if the generator supports color. Let brightness carry those relationships in monochrome. Reserve the brightest glyphs for the moon, the falling water, and a handful of wet edges. Keep the tree’s interior and the spaces between rocks dark. Break the moon’s reflection into short horizontal strokes across the pool, brightest in the middle and scattered at the edges. Let a few fine droplets catch the light close to the waterfall before dissolving into the mist. The air feels cool and still, with a light breeze moving through the clearing.
+
+ASCII rendering
+
+Establish each subject with its outline and a few strong internal marks. Use / and \ for branches and ridgelines, | and : for falling water, and short runs of - or ~ for ripples. Use spaces and dots for distance and shadow, with denser glyphs such as *, #, and @ in compact areas of brightness. Give each surface its own rhythm of marks. Keep the deer’s face, the moon’s edge, and the bright waterfall channel free of stray texture. Preserve dark gaps between the tree, deer, waterfall, and mountain silhouettes.
+
+Motion and seamless loop
+
+Keep the camera locked for one continuous shot. Let thin strands of water travel down the falls at a steady pace while faint spray curls outward and fades. Send low ripples across the pool in overlapping arcs, gently breaking and rejoining the moon’s reflection. Move the mist slowly along the far bank and through the distant mountain saddle. Let small groups of grass blades tilt and settle in sequence. Shift a few leaf clusters at the canopy’s edge while the trunk and main branches stay steady. The deer holds its upward gaze as its chest rises and falls almost imperceptibly. One ear turns slightly and eases back into place.
+
+Stagger the timing of these motions so the valley never moves in unison. Animate small changes in glyph brightness, position, and shape while keeping the main silhouettes stable. Let flowing textures and drifting mist wrap smoothly or fade at their edges, and bring the deer, grass, and foliage back to matching positions and motion at the loop seam. Keep the moon and ridges fixed throughout.
+
+Composition
+
+Use a wide landscape frame from a slightly raised position at the edge of the clearing, looking across the pool and gently upward toward the mountains. Keep the tree canopy clear of the moon and leave a pocket of open sky above the deer’s antlers. The tree’s weight on the left balances the bright waterfall on the right. The curved bank leads the eye from the foreground rocks to the deer, then its raised muzzle leads upward to the moon. Frame the full pool edge and enough open sky to let the scene breathe. Hold this quiet view as the water, grass, and mist keep moving at their own pace.

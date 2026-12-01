@@ -1,0 +1,19 @@
+A breathtakingly peaceful lotus pond on a quiet monsoon morning, surrounded by lush greenery and enveloped in a delicate layer of drifting mist.
+
+Foreground: Large, beautifully detailed lotus leaves float across the water, their rounded surfaces collecting tiny sparkling raindrops. Some leaves tilt gently under the weight of accumulated water, allowing droplets to roll slowly off their edges. A few delicate pink petals float on the surface, drifting lazily with the subtle movement of the water. Small concentric ripples form wherever raindrops touch the pond.
+
+Middle ground: Several elegant lotus flowers rise gracefully above the water on slender stems. Some are fully bloomed with soft pink layered petals and golden-yellow centers, while others remain partially closed buds. A few flowers gently sway in the breeze. Dragonflies occasionally hover above the water before disappearing among the leaves. Tiny water insects create faint circular ripples.
+
+Background: A beautiful traditional wooden garden pavilion sits quietly beside the pond, partially concealed by dense trees and hanging branches. An old stone lantern stands near the water's edge. Tall bamboo plants, ferns, and weeping willow branches frame the landscape. Distant trees gradually disappear into soft layers of atmospheric mist, creating a wonderful sense of depth.
+
+Rain and water: Gentle, continuous rainfall covers the entire scene. Thousands of tiny raindrops fall vertically, occasionally creating slightly larger splashes when they strike the pond. Overlapping circular ripples spread naturally across the water and gradually fade. The dark water reflects the silhouettes of lotus flowers, leaves, trees, and the pavilion, with reflections gently distorted by the rainfall.
+
+Atmosphere and lighting: Soft, overcast morning light filters through the clouds. The scene has a soothing palette of deep greens, muted pinks, soft greys, and subtle earthy browns. A faint warm glow emanates from the stone lantern. Thin mist slowly drifts just above the water, occasionally revealing and concealing parts of the background.
+
+Animation and movement: Everything moves slowly and naturally. Rain falls continuously at varying speeds. Water ripples expand and overlap. Lotus leaves gently bob with the raindrops. Flower stems sway slightly in the breeze. Loose petals drift across the pond. Mist moves almost imperceptibly through the background. Reflections shimmer subtly on the water.
+
+Composition: A wide, stationary view of the entire pond, with clearly distinguishable foreground, middle ground, and background. Balanced natural composition with recognizable silhouettes, well-spaced elements, and sufficient negative space. Keep the lotus flowers as the main visual focus.
+
+Visual rendering: Make every element recognizable and aesthetically pleasing when represented using ASCII characters. Use varying character densities to create depth, shading, textures, reflections, and contrast. Preserve the silhouettes of flowers, leaves, trees, and the pavilion. Use detailed but uncluttered ASCII patterns. Ensure that rain, ripples, and drifting mist are visually distinguishable.
+
+Overall feeling: Deep tranquility, solitude, gentle monsoon nostalgia, and the peaceful feeling of sitting beside a lotus pond while listening to the rain. A living landscape that feels almost like a meditation. Seamless, slow, continuous animation with no camera movement, no sudden transitions, and no abrupt changes in lighting.

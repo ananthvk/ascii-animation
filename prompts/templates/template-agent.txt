@@ -1,0 +1,37 @@
+[Paste your scene description here, or give the path to a scene prompt.]
+
+Build the scene described above as a working ASCII animation in this repo.
+Use a short snake_case name for the scene unless I provide one. Follow
+AGENTS.md and AGENTS_USER.md. Read DOCS.md before implementing the scene,
+including its Built-in and custom effects section when choosing effects.
+Use the documented APIs and consult engine source only to answer a specific
+question the docs leave open. Effect implementations are in
+./src/ascii_animation/effects/. Put the discoverable Python scene in
+./scenes/<name>/.
+
+Draw the artwork procedurally in code. Use algorithms for the scenery,
+background, textures, and motion. Use an image-generation tool or API only
+if I explicitly ask you to generate an image for the scene's background.
+For that exception, save the selected runtime image and the exact generation
+prompt side by side in ./scenes/<name>/assets/. Keep the draft images with
+the numbered review artifacts.
+
+Save all review artifacts in ./refs/<name>/, starting with 001/ and counting
+up for each revision. Keep the earlier passes. Use the engine's headless
+tools to render PNGs, plain-text frames, and a contact sheet at representative
+timestamps. Save any diagnostic clips or intermediate images in that
+iteration's folder.
+
+Open and inspect the rendered images and read the text dumps yourself. Check
+whether the main subjects are recognizable, the composition has enough
+contrast and depth, and the motion matches the scene description. Check the
+loop seam if the scene is meant to loop. Revise what you find, save the next
+pass, and inspect it again. Continue until the scene meets the brief.
+
+Verify the final scene through the normal CLI. Save a final preview and a
+short MP4 in the last numbered folder. Tell me how to run the scene and link
+the final artifacts.
+
+Build two versions: One version where the tile's background color is allowed, and another 
+version where only the characters can have colors (background of each tile is empty).
+And the scene should allow switching between them with `F` key

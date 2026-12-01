@@ -1,0 +1,36 @@
+I want you to create a highly detailed, visually rich scene prompt for an ASCII video generator.
+
+Scene concept: [Describe the scene, e.g. a lotus pond during gentle rain, a quiet Japanese village in snowfall, a forest waterfall, a moonlit beach, etc.]
+
+Expand this concept into a complete, immersive visual scene.
+
+Include the following:
+
+Foreground: Describe small, clearly recognizable objects, textures, details, and environmental elements.
+Middle ground: Describe the main subjects, their arrangement, appearance, and interactions.
+Background: Add environmental depth, distant scenery, architecture, vegetation, mountains, skies, or other appropriate elements.
+Environmental details: Include weather, water, atmospheric effects, particles, reflections, shadows, and other relevant details.
+Animation and movement: Describe subtle, continuous movements for individual elements. Everything should feel naturally alive.
+Lighting and atmosphere: Specify lighting conditions, color mood (where applicable), contrast, ambience, and overall emotional feeling.
+Composition: Specify camera positioning, perspective, visual balance, depth, and framing.
+
+ASCII-specific considerations:
+
+Make objects recognizable through distinct shapes and silhouettes.
+Include sufficient visual contrast and negative space.
+Describe textures and patterns that can translate well into ASCII characters.
+Ensure foreground, middle ground, and background remain distinguishable.
+Avoid overly complicated or cluttered compositions.
+Include subtle movements that can be represented through changing ASCII characters.
+Prioritize visual clarity over excessive detail.
+
+Animation requirements:
+
+Prefer slow, continuous, natural movement.
+Avoid sudden transitions, camera cuts, and unnecessary camera movements.
+Make the scene loop seamlessly.
+Include multiple layers of subtle environmental motion.
+
+Overall objective: Create a deeply immersive, peaceful, aesthetically beautiful scene that feels like a living ASCII painting. The result should be visually interesting even when observed for several minutes.
+
+Return ONLY the finished scene prompt, ready to paste into my video generator. Do not explain your choices or include commentary.
