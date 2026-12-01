@@ -248,3 +248,8 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - Bundle scene code and assets without a global working-directory change. Expose the resolved scene directory and separate path helpers for general package data and the `assets/` directory.
 - Keep a runnable starter package and a complete asset-driven example. Give agents a scene-author guide with explicit discover, inspect, and export commands.
 - Show repeat playhead and total source duration, applied overlap, effective repeat period, and measured preview FPS. Expose a configurable fade adjustment step and carry live changes through recording checkpoints.
+
+## Choreography, composition, and review
+
+- Use pure clips for delays, sequencing, simultaneous tracks, easing, and repetition. Scene state and the simulation clock remain the authoritative sources for time and interaction.
+- Give texture objects local position, scale, rotation, and pivot. Compose parent and child transforms before rasterizing character cells. Keep object trees optional beside direct drawing and shape primitives.

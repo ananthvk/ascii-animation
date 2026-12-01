@@ -173,3 +173,16 @@ This checklist is the continuation point for implementation. Update it as work l
 - Exported the packaged Moon Drift scene from outside the checkout. FFprobe reported 180 frames at 30 FPS for its six-second orbit.
 - Inspected Moon Drift as PNG and text and exercised the HUD with live fade adjustments. The HUD reported source duration, actual repeat period, and measured FPS.
 - Copied the starter into a separate scene root and inspected it headlessly. Tests cover same-name package isolation, lazy relative imports, asset paths, and recorded fade changes. All 50 tests and code checks passed.
+
+## Milestone 17: Composable animation and object trees
+
+- [x] Add pure, composable clips for keyframes, sequences, parallel tracks, delays, easing, and repetition.
+- [x] Draw reusable texture objects with local transforms, pivots, and inherited transforms.
+- [x] Verify clip timing and transformed parent-child placement.
+
+## Milestone 18: Reveals and headless visual review
+
+- [ ] Add custom, circle, and rectangle layer masks with optional feathering.
+- [ ] Add stable text reveals, wrapping, and gradient ink.
+- [ ] Add a headless contact sheet command and exercise the helpers in an authoring example.
+- [ ] Update public docs, author guidance, and the plan. Inspect representative output and run code checks.

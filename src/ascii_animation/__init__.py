@@ -5,6 +5,7 @@ from .colors import RGB, RGBA, Color, ColorInput, Gradient
 from .frame import Frame, FrameEffect, GlyphSize, Ink, Layer
 from .images import ImageOptions, clear_texture_cache, convert_image, load_texture
 from .layout import Layout, Point
+from .objects import Object2D, Transform2D, draw_object
 from .randomness import RandomKey, RandomSource
 from .runtime import (
     Context,
@@ -25,10 +26,18 @@ from .runtime import (
 from .sprites import Sprite
 from .text import TextStyle, styled_text
 from .textures import Texture
-from .timeline import Keyframe, Timeline
+from .timeline import Clip, Keyframe, Timeline, hold, parallel, sequence, tween
 from .tone import GlyphCycle, paint_intensity
 
 __all__ = [
+    "Clip",
+    "hold",
+    "parallel",
+    "sequence",
+    "tween",
+    "Object2D",
+    "Transform2D",
+    "draw_object",
     "ImageOptions",
     "Texture",
     "clear_texture_cache",

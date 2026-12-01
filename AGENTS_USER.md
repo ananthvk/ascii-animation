@@ -49,6 +49,8 @@ diagnostic frames to an ignored local output location as you refine the scene.
 | Existing image asset | `load_texture(path, ImageOptions(...))` during setup, then `Texture.stamp()` in the view |
 | Sparks, rain, dust | `Particle`, `draw_particles()`, and `ctx.random` |
 | Phase changes, reveals, camera paths | `progress()`, `Timeline`, and `periodic_between()` |
+| Chained or simultaneous motion | `tween()`, `hold()`, `Clip`, and `parallel()` |
+| Rotate, scale, or move several textures together | `Object2D`, `Transform2D`, and `draw_object()` |
 | Pan, zoom, rotation, or perspective points | `Camera2D`, `PerspectiveCamera`, `DepthBuffer` |
 | Color and effects | `ascii_animation.colors` and `ascii_animation.effects` |
 

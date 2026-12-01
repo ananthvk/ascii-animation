@@ -644,3 +644,61 @@ current fade settings still control how a saved file's seam is encoded.
 ```sh
 uv run ascii-animation view moon_drift --loop --loop-fade 0.8 --loop-fade-step 0.2
 ```
+
+## Compose motion and group objects
+
+A `Clip[T]` is a pure function of local seconds with a duration. Use
+`Timeline.as_clip()` to play existing keyframes from their first key,
+`tween()` to interpolate between two poses, and `hold()` for a static pose.
+`sequence()` and `Clip.then()` start each clip after the previous one ends.
+`parallel()` collects tracks of one type and `Clip.pair()` combines two
+different types. Short tracks hold their final value. Use `delay()` to hold
+the initial pose, `map()` to convert sampled values, and
+`repeat(count=None, ping_pong=False)` for repetition. A ping-pong repetition
+counts one forward and one return trip. At an internal sequence boundary the
+next clip supplies the value.
+
+`Object2D` draws an optional `Texture` followed by its children in order.
+Each child inherits its parent's transform and effective opacity. The
+transform scales about its pivot, rotates clockwise in screen coordinates,
+then translates. A texture occupies its original grid dimensions in local
+units. Rotation moves character cells while glyphs remain upright. Pass
+`ctx.layout()` to `draw_object()` for stable design-space placement when the
+grid changes. `Transform2D.apply()` maps a point to parent coordinates, and
+`Transform2D.mix()` can interpolate full turns.
+
+```python
+from ascii_animation import (
+    Frame,
+    Ink,
+    Object2D,
+    Texture,
+    Transform2D,
+    draw_object,
+    hold,
+    tween,
+)
+from ascii_animation.easing import smoothstep
+from ascii_animation.timeline import lerp
+
+marker = Frame(1, 1)
+marker.put(0, 0, Ink("+"))
+child = Object2D(Texture(marker), Transform2D(position=(5, 0)))
+start = Transform2D(position=(20, 10))
+end = Transform2D(position=(32, 14), rotation=360)
+travel = tween(start, end, 3, Transform2D.mix, ease=smoothstep)
+fade = hold(0.0, 0.25).then(tween(0.0, 1.0, 0.75, lerp))
+motion = travel.repeat(ping_pong=True).pair(fade)
+
+# Inside view(model, ctx), using elapsed scene time from the model
+pose, opacity = motion.sample(model.seconds)
+frame = ctx.frame()
+draw_object(
+    frame,
+    Object2D(transform=pose, children=(child,), opacity=opacity),
+    layout=ctx.layout(),
+)
+```
+
+The same `tween()` API accepts `lerp` for scalar channels such as opacity,
+or `Color.mix` for RGBA.

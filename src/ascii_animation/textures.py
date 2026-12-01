@@ -126,6 +126,17 @@ class Texture:
         sy = (dy - y) * self.rows // height
         sx = (dx - x) * self.cols // width
         src = (sy * self.cols + sx).ravel()
+        self._stamp_samples(frame, dst, src, opacity, blend)
+
+    def _stamp_samples(
+        self,
+        frame: Frame,
+        dst: NDArray[np.intp],
+        src: NDArray[np.intp],
+        opacity: float,
+        blend: Blend,
+    ) -> None:
+        """Composite cell pairs for both rectangular and transformed stamps."""
         glyph, fg, bg, fa, ba = self._planes()
         ink_alpha, paper_alpha = fa[src] * opacity, ba[src] * opacity
         painted = (ink_alpha > 0) | (paper_alpha > 0)
