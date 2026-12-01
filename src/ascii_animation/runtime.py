@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, replace
 from enum import IntEnum
+from pathlib import Path
 from typing import Literal
 
 from numpy.typing import ArrayLike
@@ -168,6 +169,36 @@ class Scene[M](ABC):
 
     ramp: str | None = None
     capture_keys: frozenset[str] = frozenset()
+
+    _scene_directory: Path | None = None
+
+    @property
+    def scene_dir(self) -> Path:
+        """Return the scene directory bound by discovery before setup."""
+        if self._scene_directory is None:
+            raise ValueError(
+                "Load the scene before resolving assets; no directory is bound."
+            )
+        return self._scene_directory
+
+    def scene_path(self, relative: str | Path) -> Path:
+        """Resolve a data file or helper path inside this scene directory."""
+        return self._local_path(self.scene_dir, relative)
+
+    def asset_path(self, relative: str | Path) -> Path:
+        """Resolve an image or other asset inside the scene's assets directory."""
+        return self._local_path(self.scene_path("assets"), relative)
+
+    @staticmethod
+    def _local_path(directory: Path, relative: str | Path) -> Path:
+        """Keep scene-relative paths inside their designated directory."""
+        path = Path(relative)
+        candidate = (directory / path).resolve()
+        if path.is_absolute() or not candidate.is_relative_to(directory):
+            raise ValueError(
+                f"Expected a relative path inside {directory.name}: {path}"
+            )
+        return candidate
 
     def configure(self, options: Mapping[str, str]) -> None:
         """Validate optional scene parameters before the model is initialized."""

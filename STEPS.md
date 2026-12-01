@@ -156,3 +156,15 @@ This checklist is the continuation point for implementation. Update it as work l
 - Asciified a transparent image to plain text, truecolor ANSI, and an RGBA PNG. Inspected the glyph output and verified that transparent cells have zero alpha.
 - Exercised a separate scene that loads the texture in setup and stamps it at changing positions and sizes. Inspected a frame and verified 30 frames at 30 FPS in the exported clip.
 - The focused tests cover aspect-aware fit and crop, palette mapping, custom intensity mapping, both dithering paths, cache reuse, alpha preservation, and scaled compositing. All 46 tests and quality checks passed.
+
+## Milestone 15: Scene packages and bundled textures
+
+- [x] Discover folder-based scenes with relative Python imports and explicit scene asset paths.
+- [x] Migrate bundled scenes and add a small package that moves a loaded image texture.
+- [x] Verify package isolation, asset resolution from another working directory, and headless export.
+
+## Milestone 16: Loop HUD and scene author workflow
+
+- [ ] Show loop playhead and total length, effective repeat period, and measured preview FPS.
+- [ ] Add live overlap controls and a configurable fade step. Verify that recording checkpoints retain fade changes.
+- [ ] Provide a scene template, update the scene author guide and engine docs, and inspect the new HUD and demo.
