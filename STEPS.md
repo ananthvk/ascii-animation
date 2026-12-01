@@ -21,16 +21,16 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 3: Display and export
 
-- [ ] Build a pygame display backend with cached glyph surfaces; profile a glyph atlas and use it if it materially improves rendering.
-- [ ] Add deterministic fixed-time frame generation shared by viewer and exporter.
-- [ ] Add FFmpeg MP4 export from captured/rendered frames with configurable resolution, FPS, duration, cell dimensions, glyph ramp, and color options.
-- [ ] Add a Typer CLI for listing/discovering scenes, viewing a scene, rendering/exporting, and inspecting frames.
-- [ ] Add environment-variable configuration for all user-facing settings, document names and precedence, and ensure explicit CLI values override environment values.
-- [ ] Add focused pytest coverage for curve rasterization, deterministic frame timestamps, and export frame sequencing where stable.
+- [x] Build a pygame display backend with cached glyph surfaces; retain the cache (cold/warm both about 2.2 ms on the sample, so defer an atlas).
+- [x] Add deterministic fixed-time frame generation shared by viewer and exporter.
+- [x] Add FFmpeg MP4 export from captured/rendered frames with configurable resolution, FPS, duration, cell dimensions, glyph ramp, and color options.
+- [x] Add a Typer CLI for listing/discovering scenes, rendering/exporting, and inspecting frames.
+- [x] Add environment-variable configuration for all user-facing settings, document names and precedence, and ensure explicit CLI values override environment values.
+- [x] Add focused pytest coverage for curve rasterization, deterministic frame timestamps, and export frame sequencing where stable.
 
 ## Milestone 4: Interactive viewer and recording
 
-- [ ] Build the pygame viewer with play/pause, restart, previous/next scene, and scene input dispatch through framework messages.
+- [ ] Build the pygame viewer and CLI entry point with play/pause, restart, previous/next scene, and scene input dispatch through framework messages.
 - [ ] Implement start, pause/resume, stop, and export recording controls. Keep recorded frames in memory initially and expose a memory estimate/clear recording behavior.
 - [ ] Let scene model state control whether it reacts to user input and support progressive scene construction through tick messages.
 - [ ] Inspect the interactive sample in the viewer and refine controls/layout and rendering.

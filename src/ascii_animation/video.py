@@ -1,0 +1,139 @@
+"""Generate timed frames and stream RGB pixels into FFmpeg."""
+
+import math
+import os
+import shutil
+import subprocess
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pygame
+import structlog
+
+from .frame import Frame
+from .raster import Rasterizer
+from .runtime import Key, Pointer, Runtime
+
+CODEC = "libx264"
+PIXEL_FORMAT = "yuv420p"
+
+
+@dataclass(frozen=True)
+class ScheduledInput:
+    seconds: float
+    message: Pointer | Key
+
+
+def timed_frames[M](
+    runtime: Runtime[M],
+    duration: float,
+    fps: int,
+    inputs: Iterable[ScheduledInput] = (),
+) -> Iterator[Frame]:
+    """Replay from scene load and sample time on an evenly spaced output grid."""
+    if not math.isfinite(duration) or duration <= 0 or fps <= 0:
+        raise ValueError("Duration and FPS must be finite and positive")
+    events = sorted(inputs, key=lambda item: item.seconds)
+    if any(not math.isfinite(event.seconds) or event.seconds < 0 for event in events):
+        raise ValueError("Input timestamps must be finite and nonnegative")
+    count = math.ceil(duration * fps)
+    runtime.reset()
+    pending = iter(events)
+    event = next(pending, None)
+    for index in range(count):
+        seconds = index / fps
+        while event is not None and event.seconds <= seconds:
+            runtime.advance(event.seconds)
+            runtime.send(event.message)
+            event = next(pending, None)
+        runtime.advance(seconds)
+        yield runtime.frame()
+
+
+def encode(
+    frames: Iterable[Frame],
+    raster: Rasterizer,
+    output: Path,
+    fps: int,
+    *,
+    ffmpeg: str = "ffmpeg",
+    overwrite: bool = False,
+) -> int:
+    if output.suffix.lower() != ".mp4":
+        raise ValueError("Output must have an .mp4 extension")
+    if not overwrite and output.exists():
+        raise FileExistsError(f"Output already exists: {output}")
+    executable = shutil.which(ffmpeg)
+    if executable is None:
+        raise ValueError(f"FFmpeg executable not found: {ffmpeg}")
+    width, height = raster.size
+    if width % 2 or height % 2 or fps <= 0:
+        raise ValueError("MP4 requires even pixel dimensions and a positive FPS")
+    log = structlog.get_logger()
+    log.info("export_started", output=str(output), width=width, height=height, fps=fps)
+    with TemporaryDirectory(prefix=".ascii-export-", dir=output.parent) as work:
+        temp = Path(work) / "video.mp4"
+        log_path = Path(work) / "encoder.log"
+        cmd = [
+            executable,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "rawvideo",
+            "-pixel_format",
+            "rgb24",
+            "-video_size",
+            f"{width}x{height}",
+            "-framerate",
+            str(fps),
+            "-i",
+            "pipe:0",
+            "-an",
+            "-c:v",
+            CODEC,
+            "-pix_fmt",
+            PIXEL_FORMAT,
+            "-movflags",
+            "+faststart",
+            str(temp),
+        ]
+        with (
+            log_path.open("wb") as errors,
+            subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stderr=errors,
+                stdout=subprocess.DEVNULL,
+            ) as process,
+        ):
+            assert process.stdin is not None
+            count = 0
+            try:
+                for frame in frames:
+                    process.stdin.write(pygame.image.tobytes(raster(frame), "RGB"))
+                    count += 1
+                process.stdin.close()
+            except BrokenPipeError:
+                process.wait()
+                detail = log_path.read_text(errors="replace").strip()
+                raise ValueError(
+                    f"FFmpeg stopped early: {detail or process.returncode}"
+                ) from None
+            except BaseException:
+                process.kill()
+                raise
+            if process.wait():
+                raise ValueError(
+                    f"FFmpeg failed: {log_path.read_text(errors='replace').strip()}"
+                )
+        if count == 0:
+            raise ValueError("No frames to export")
+        if overwrite:
+            temp.replace(output)
+        else:
+            os.link(temp, output)
+    log.info("export_completed", output=str(output), frames=count)
+    return count

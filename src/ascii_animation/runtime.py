@@ -1,3 +1,4 @@
+import math
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -96,6 +97,8 @@ class Runtime[M]:
             self.input_enabled = command.enabled
 
     def advance(self, seconds: float) -> None:
+        if not math.isfinite(seconds) or seconds < 0:
+            raise ValueError("Time must be finite and nonnegative")
         target = int(seconds * TICKS_PER_SECOND + 1e-9)
         if target < self.tick:
             self.reset()

@@ -13,12 +13,14 @@ from .frame import DEFAULT_RAMP
 from .runtime import Runtime
 from .settings import (
     DEFAULT_COLS,
+    DEFAULT_DURATION,
     DEFAULT_FPS,
     DEFAULT_HEIGHT,
     DEFAULT_ROWS,
     DEFAULT_WIDTH,
     Settings,
 )
+from .video import encode, timed_frames
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -119,6 +121,33 @@ def inspect(
         text.write_text(frame.text() + "\n", encoding="utf-8")
     elif png is None:
         typer.echo(frame.text())
+
+
+@app.command()
+def export(
+    ctx: typer.Context,
+    scene: Annotated[str, typer.Argument(envvar="ASCII_SCENE")],
+    output: Annotated[Path, typer.Option("--output", "-o", envvar="ASCII_OUTPUT")],
+    duration: Annotated[
+        float, typer.Option(envvar="ASCII_DURATION", min=0, clamp=False)
+    ] = DEFAULT_DURATION,
+    ffmpeg: Annotated[str, typer.Option(envvar="ASCII_FFMPEG")] = "ffmpeg",
+    overwrite: Annotated[bool, typer.Option(envvar="ASCII_OVERWRITE")] = False,
+) -> None:
+    """Render a scene to MP4 at a fixed frame rate."""
+    settings = cast(Settings, ctx.obj)
+    runtime = _scene(settings, scene)
+    try:
+        encode(
+            timed_frames(runtime, duration, settings.fps),
+            settings.rasterizer(),
+            output,
+            settings.fps,
+            ffmpeg=ffmpeg,
+            overwrite=overwrite,
+        )
+    except (OSError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from error
 
 
 if __name__ == "__main__":
