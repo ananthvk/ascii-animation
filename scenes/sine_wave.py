@@ -1,8 +1,11 @@
 """An oscilloscope with a draw-on intro and a clickable phase marker."""
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from math import sin, tau
 from typing import override
+
+from pydantic import BaseModel, ConfigDict, Field
 
 from ascii_animation import (
     Context,
@@ -34,15 +37,46 @@ PANEL = (11, 21, 31)
 EDGE = (58, 107, 113)
 
 
+class WaveOptions(BaseModel):
+    """Scene-specific timing and formatting accepted by the CLI."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    period: float = Field(default=PERIOD_SECONDS, gt=0, allow_inf_nan=False)
+    cycles: float = Field(default=CYCLES, gt=0, allow_inf_nan=False)
+    title_size: float = Field(default=1, gt=0, allow_inf_nan=False)
+
+
+def quintic(progress: float) -> float:
+    """Ease with zero velocity and acceleration at both ends."""
+    return progress**3 * (10 + progress * (-15 + 6 * progress))
+
+
 @dataclass(frozen=True)
 class Model:
+    """Store the scope timestamp and optional phase marker."""
+
     time: float = 0
     marker: int | None = None
 
 
 class SineWave(Scene[Model]):
+    """An oscilloscope whose timing and title size can be configured."""
+
+    options = WaveOptions()
+
+    @override
+    def configure(self, options: Mapping[str, str]) -> None:
+        """Validate custom CLI options before any playback or recording starts."""
+        self.options = WaveOptions.model_validate(options)
+
+    @override
+    def easing_functions(self) -> Mapping[str, Callable[[float], float]]:
+        """Add the quintic curve to this scene's loop options."""
+        return {"quintic": quintic}
+
     @override
     def help(self, model: Model) -> tuple[str, ...]:
+        """List the phase marker controls and intro behavior."""
         return (
             "Left click: set or remove the phase marker.",
             "Right click: clear the marker.",
@@ -51,10 +85,12 @@ class SineWave(Scene[Model]):
 
     @override
     def init(self, ctx: Context) -> Model:
+        """Start the scope before its trace is revealed."""
         return Model()
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
+        """Advance the intro and preserve phase markers across grid changes."""
         match msg:
             case Loaded():
                 return Transition(model, (InputEnabled(False),))
@@ -81,6 +117,7 @@ class SineWave(Scene[Model]):
 
     @override
     def view(self, model: Model, ctx: Context) -> tuple[Layer, ...]:
+        """Draw the viewport-scaled scope, traces, and optional marker."""
         background, base, trace = ctx.frame(), ctx.frame(), ctx.frame()
         background.bg[:] = PANEL
         background.ba[:] = 1
@@ -104,7 +141,10 @@ class SineWave(Scene[Model]):
             titles,
             *layout.cell(2, 1),
             "SINE / OSCILLOSCOPE",
-            TextStyle(glyph=size, ink=Ink(fg=CREAM)),
+            TextStyle(
+                glyph=GlyphSize(*layout.text_size(self.options.title_size)),
+                ink=Ink(fg=CREAM),
+            ),
         )
         hint = (
             "CLICK TO MARK PHASE"
@@ -115,12 +155,16 @@ class SineWave(Scene[Model]):
             titles, *layout.cell(2, 28), hint, TextStyle(glyph=size, ink=Ink(fg=EDGE))
         )
         reveal = min(model.time / REVEAL_SECONDS, 1)
-        phase = tau * model.time / PERIOD_SECONDS
+        phase = tau * model.time / self.options.period
 
         def path(t: float, offset: float = 0, scale: float = 1) -> tuple[float, float]:
+            """Evaluate one scope trace at a normalized horizontal position."""
             return (
                 left + 1 + t * (right - left - 2),
-                middle + scale * amplitude * sin(tau * CYCLES * t - phase + offset),
+                middle
+                + scale
+                * amplitude
+                * sin(tau * self.options.cycles * t - phase + offset),
             )
 
         tip_x, tip_y = path(reveal)
@@ -171,4 +215,5 @@ class SineWave(Scene[Model]):
 
 
 def create_scene() -> SineWave:
+    """Construct a fresh oscilloscope scene for discovery."""
     return SineWave()

@@ -22,6 +22,8 @@ Keep scene definitions as ordinary Python modules/classes. Do not introduce a re
 - Write math fields and individual glyph changes to the logical cell buffers. Use opt-in dithering when mapping brightness to characters; explicit glyphs retain their identity.
 - Keep simulation ticks, viewer presentation, and output frame rate independent. Replay recordings from model checkpoints so presentation delays do not get baked into MP4s. Treat scene model values, shared arrays, and scene instances as immutable across updates. Use seeded randomness.
 - Allow cell grids to exceed pixel dimensions and keep pointer mapping tied to the actual raster geometry. Use configurable subcell coverage where smooth motion matters, with unchanged glyph identity across positions.
+- Keep authored geometry and particle motion in design units using `Context.layout`. Use explicit cell coordinates for simulations whose behavior depends on the grid. For overlay text, use `TextStyle` and sized glyphs.
+- Resolve config in order from engine defaults to scene defaults, environment, and explicit CLI values. Use `Scene.configure` for typed scene-specific options and `Scene.easing_functions` for named pure curves. Do not start the viewer in noninteractive mode.
 - Use flat contiguous arrays for per-cell storage when suitable. Access them through typed frame abstractions; do not spread array layout assumptions throughout scene code. Benchmark NumPy against simpler alternatives for relevant workloads before cementing low-level details.
 - Provide a default glyph ramp (`" .:-=+*#@"`) ordered from sparse/light to dense/dark for typical monospace fonts, and allow scenes to override it. Glyph density varies by font; keep raw scene-authored characters independent of luminance mapping.
 - Keep the renderer backend replaceable. Cache glyph surfaces, and introduce a glyph atlas if profiling supports it.
@@ -44,7 +46,7 @@ Keep scene definitions as ordinary Python modules/classes. Do not introduce a re
 
 1. Put the effect in its own module under `src/ascii_animation/effects/` or `particles/` as appropriate.
 2. Define its scope (object, layer, or frame), input/output data, update order, and time behavior explicitly.
-3. Keep it opt-in and configurable with typed settings. Return a same-sized frame and leave input buffers untouched. Custom effects can be defined in a scene file. Keep any frame history explicit so skipped draws do not change export output.
+3. Keep it opt-in and configurable with typed settings. Return a same-sized frame and leave input buffers untouched. Custom effects can be defined in a scene file. Expose foreground, background, and combined channels for built-ins and preserve untouched planes. Keep any frame history explicit so skipped draws do not change export output.
 4. Add deterministic tests for its model/update or frame transformation.
 
 ### Add an output backend or exporter
@@ -59,7 +61,7 @@ Consume the public frame representation. Do not reimplement scene simulation or 
 - Use the configured formatter, linter, import sorter, type checker, and spelling checker. Avoid suppressions; when necessary, scope them narrowly and explain why.
 - Keep functions and classes focused, names concrete, and public APIs small. Prefer composition and typed protocols over deep inheritance.
 - Follow SRP and OCP where they clarify responsibilities and extension points; do not add abstractions without a concrete use.
-- Follow PEP 8 for short comments that explain intent, an assumption, or a pitfall someone could miss. Prefer `@override` on scene interface methods and use decorators for their actual language behavior. Let names and types explain straightforward code.
+- Give each class, dataclass, and function a concise docstring. Follow PEP 8 for additional comments that explain intent, assumptions, or pitfalls. Prefer `@override` on scene interface methods and use decorators for their actual language behavior. Let names and types explain straightforward code.
 - Use conventional commit messages.
 - Add focused tests for stable math, frame/composition contracts, and reproducible timing where they prevent regressions. Do not add brittle snapshots or chase coverage metrics. Run relevant tests when requested or when needed to verify an implementation milestone, and report what was run.
 

@@ -218,3 +218,12 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - A visual scene editor or required scene serialization format.
 - Platform-specific packaging/distribution of a desktop application.
 
+
+## Resolution independent authoring and presentation
+
+- Map authored geometry through a design extent. Increasing grid density should preserve positions and sizes in the viewport while providing more samples. Retain direct cell access for scenes that deliberately use a discrete grid. Keep the preview aspect ratio through window resizing, fullscreen, and HUD changes.
+- Support text sizing independent of the baseline cell glyph, with foreground and background color, emphasis, alignment, padding, and optional borders. Keep plain text inspection as a grid of glyph origins.
+- Expose the current grid and speed in the viewer. Provide separate HUD visibility and fullscreen toggles, and playback rate controls with a configurable step. Preserve the chosen rate in recording checkpoints while keeping export FPS fixed and configurable.
+- Resolve engine defaults, scene defaults, environment variables, and explicit CLI or viewer settings in that order. Let scripts validate arbitrary user-provided scene values and register named easing functions.
+- Support noninteractive inspection and export with optional timestamped inputs. Refuse to open the viewer when noninteractive mode is set.
+- Allow built-in effects to target foreground, background, or both. A foreground-only glow uses neighboring low-opacity glyphs. Embers uses foreground effects so the night backdrop stays intact.

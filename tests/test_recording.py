@@ -3,6 +3,7 @@ from ascii_animation.recording import Recording
 
 
 def test_capture_holds_missed_slots_and_excludes_paused_time() -> None:
+    """Capture holds missed slots and excludes paused time."""
     first, second, third = Frame(1, 1), Frame(1, 1), Frame(1, 1)
     for frame, glyph in zip((first, second, third), "abc", strict=True):
         frame.put(0, 0, Ink(glyph))

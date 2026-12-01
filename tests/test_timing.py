@@ -18,10 +18,14 @@ from ascii_animation.video import ScheduledInput, timed_frames
 
 
 class Counter(Scene[int]):
+    """Expose the tick count as a glyph for transport tests."""
+
     def init(self, ctx: Context) -> int:
+        """Initialize the test scene at tick zero."""
         return 0
 
     def update(self, model: int, msg: Message) -> Transition[int]:
+        """Apply the test scene transition for the given input."""
         if isinstance(msg, Tick):
             return Transition(model + 1)
         if isinstance(msg, Pointer):
@@ -29,12 +33,14 @@ class Counter(Scene[int]):
         return Transition(model)
 
     def view(self, model: int, ctx: Context) -> tuple[Layer, ...]:
+        """Make the transition count visible in a test frame."""
         frame = ctx.frame()
         frame.put(0, 0, Ink(str(model % 10)))
         return (Layer(frame),)
 
 
 def test_export_time_grid_and_event_replay() -> None:
+    """Export time grid and event replay."""
     runtime = Runtime(Counter(), Context(1, 1))
     events = [ScheduledInput(1 / 60, Pointer("click", 0, 0))]
     runtime.advance(12)
@@ -44,13 +50,17 @@ def test_export_time_grid_and_event_replay() -> None:
 
 
 class ResizeCounter(Counter):
+    """Record grid resize changes without losing tick state."""
+
     def update(self, model: int, msg: Message) -> Transition[int]:
+        """Apply the test scene transition for the given input."""
         if isinstance(msg, GridResized):
             return Transition(model + msg.cols)
         return super().update(model, msg)
 
 
 def test_grid_resize_preserves_timeline_and_dispatches_event_once() -> None:
+    """Grid resize preserves timeline and dispatches event once."""
     runtime = Runtime(ResizeCounter(), Context(2, 2))
     runtime.advance(2)
     runtime.resize(3, 5)
@@ -61,6 +71,7 @@ def test_grid_resize_preserves_timeline_and_dispatches_event_once() -> None:
 
 
 def test_replay_draws_missing_preview_frames_and_keeps_input() -> None:
+    """Replay draws missing preview frames and keeps input."""
     player = Player(Runtime(Counter(), Context(1, 1, tick_rate=10)), 4.0)
     recording: ReplayRecording[int] = ReplayRecording(5)
     recording.start(player)
@@ -83,6 +94,7 @@ def test_replay_draws_missing_preview_frames_and_keeps_input() -> None:
 
 
 def test_recording_pause_skips_wall_time_but_resumes_from_live_state() -> None:
+    """Recording pause skips wall time but resumes from live state."""
     player = Player(Runtime(Counter(), Context(1, 1, tick_rate=10)), 4.0)
     recording: ReplayRecording[int] = ReplayRecording(5)
     recording.start(player)
@@ -101,6 +113,7 @@ def test_recording_pause_skips_wall_time_but_resumes_from_live_state() -> None:
 
 
 def test_live_loop_continues_after_the_overlapped_opening() -> None:
+    """Live loop continues after the overlapped opening."""
     player = Player(Runtime(Counter(), Context(1, 1)), 1, LoopSeam(0.25))
     assert not player.advance(0.9)
     fade = player.sample()
@@ -109,3 +122,24 @@ def test_live_loop_continues_after_the_overlapped_opening() -> None:
     assert player.advance(0.1)
     assert player.seconds == 0.25
     assert player.runtime.tick == 15
+
+
+def test_replay_speed_changes_preserve_output_timestamps() -> None:
+    """Changing transport speed changes scene time while sample spacing stays fixed."""
+    player = Player(Runtime(Counter(), Context(1, 1, tick_rate=10)), 4.0)
+    recording: ReplayRecording[int] = ReplayRecording(5)
+    recording.start(player)
+    recording.elapse(0.4)
+    player.advance(0.4)
+    player.speed = 2.0
+    recording.checkpoint(player)
+    recording.elapse(0.4)
+    player.advance(0.4)
+    recording.stop()
+    frames = list(recording.frames())
+    assert [frame.text() for frame in frames if isinstance(frame, Frame)] == [
+        "0",
+        "2",
+        "4",
+        "8",
+    ]

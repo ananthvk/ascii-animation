@@ -26,6 +26,8 @@ DEFAULT_PRESET = "medium"
 
 @dataclass(frozen=True)
 class ScheduledInput:
+    """Pair a clip timestamp with a typed input event."""
+
     seconds: float
     message: Pointer | Key
 
@@ -35,10 +37,14 @@ def timed_frames[M](
     duration: float,
     fps: int,
     inputs: Iterable[ScheduledInput] = (),
+    *,
+    speed: float = 1,
 ) -> Iterator[Frame]:
     """Replay from scene load and sample time on an evenly spaced output grid."""
     if not math.isfinite(duration) or duration <= 0 or fps <= 0:
         raise ValueError("Duration and FPS must be finite and positive")
+    if not math.isfinite(speed) or speed <= 0:
+        raise ValueError("Playback speed must be finite and positive")
     events = sorted(inputs, key=lambda item: item.seconds)
     if any(not math.isfinite(event.seconds) or event.seconds < 0 for event in events):
         raise ValueError("Input timestamps must be finite and nonnegative")
@@ -49,10 +55,10 @@ def timed_frames[M](
     for index in range(count):
         seconds = index / fps
         while event is not None and event.seconds <= seconds:
-            runtime.advance(event.seconds)
+            runtime.advance(event.seconds * speed)
             runtime.send(event.message)
             event = next(pending, None)
-        runtime.advance(seconds)
+        runtime.advance(seconds * speed)
         yield runtime.frame()
 
 
@@ -67,6 +73,7 @@ def encode(
     crf: int = DEFAULT_CRF,
     preset: str = DEFAULT_PRESET,
 ) -> int:
+    """Send a constant-rate pixel stream to FFmpeg and publish the completed MP4."""
     if not 0 <= crf <= 51:
         raise ValueError("x264 quality must be a CRF value from 0 to 51")
     if output.suffix.lower() != ".mp4":

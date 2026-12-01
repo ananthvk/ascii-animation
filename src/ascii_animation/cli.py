@@ -1,7 +1,8 @@
 """Command-line interface for viewing, inspecting and exporting scenes."""
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, cast
 
@@ -11,9 +12,10 @@ from pydantic import ValidationError
 
 from .discovery import discover, load_scene
 from .frame import DEFAULT_RAMP
-from .looping import DEFAULT_FADE_SECONDS, Easing, LoopSeam, Sample, loop_frames
+from .looping import DEFAULT_FADE_SECONDS, LoopSeam, Sample, loop_frames
 from .raster import DEFAULT_GLYPH_MIN_PX
-from .runtime import TICKS_PER_SECOND, Runtime
+from .runtime import TICKS_PER_SECOND, Runtime, Scene
+from .scripted import load_inputs
 from .settings import (
     DEFAULT_AA_SAMPLES,
     DEFAULT_COLS,
@@ -23,9 +25,10 @@ from .settings import (
     DEFAULT_HEIGHT,
     DEFAULT_PREVIEW_FPS,
     DEFAULT_ROWS,
+    DEFAULT_SPEED,
+    DEFAULT_SPEED_STEP,
     DEFAULT_WIDTH,
     Settings,
-    default_scene_directory,
 )
 from .video import DEFAULT_CRF, DEFAULT_PRESET, encode, timed_frames
 
@@ -41,7 +44,33 @@ FadeOption = Annotated[
         help="Seconds of head/tail overlap.",
     ),
 ]
-EasingOption = Annotated[Easing, typer.Option("--loop-ease", envvar="ASCII_LOOP_EASE")]
+EasingOption = Annotated[str, typer.Option("--loop-ease", envvar="ASCII_LOOP_EASE")]
+
+
+@dataclass(frozen=True)
+class CliSettings:
+    """Store global option values and which ones came from the caller."""
+
+    settings: Settings
+    explicit: frozenset[str]
+    scene_options: Mapping[str, str]
+
+
+def _explicit(ctx: typer.Context, key: str) -> bool:
+    """Identify parameters resolved from CLI, environment, or a caller map."""
+    source = ctx.get_parameter_source(key)
+    return source is not None and source.name != "DEFAULT"
+
+
+def _scene_options(entries: list[str]) -> dict[str, str]:
+    """Parse repeatable KEY=VALUE arguments for script-specific settings."""
+    result = {}
+    for entry in entries:
+        key, sep, value = entry.partition("=")
+        if not key or not sep:
+            raise typer.BadParameter("Scene options must be KEY=VALUE")
+        result[key] = value
+    return result
 
 
 @app.callback()
@@ -89,34 +118,45 @@ def configure(
     dither: Annotated[
         bool, typer.Option("--dither/--no-dither", envvar="ASCII_DITHER")
     ] = False,
+    speed: Annotated[float, typer.Option(envvar="ASCII_SPEED")] = DEFAULT_SPEED,
+    speed_step: Annotated[
+        float, typer.Option(envvar="ASCII_SPEED_STEP")
+    ] = DEFAULT_SPEED_STEP,
+    hud: Annotated[bool, typer.Option("--hud/--no-hud", envvar="ASCII_HUD")] = True,
+    fullscreen: Annotated[
+        bool, typer.Option("--fullscreen/--windowed", envvar="ASCII_FULLSCREEN")
+    ] = False,
+    non_interactive: Annotated[
+        bool, typer.Option("--non-interactive", envvar="NON_INTERACTIVE")
+    ] = False,
+    scene_option: Annotated[
+        list[str] | None,
+        typer.Option(
+            envvar="ASCII_SCENE_OPTIONS",
+            help="Repeat KEY=VALUE for script-specific settings.",
+        ),
+    ] = None,
     log_format: Annotated[
         Literal["json", "text"], typer.Option(envvar="ASCII_LOG_FORMAT")
     ] = "json",
 ) -> None:
+    """Collect command-wide options and configure diagnostic logging."""
+    values = {
+        key: value
+        for key, value in locals().items()
+        if key in Settings.model_fields and value is not None
+    }
     try:
-        ctx.obj = Settings(
-            directory=default_scene_directory() if directory is None else directory,
-            width=width,
-            height=height,
-            cols=cols,
-            rows=rows,
-            fps=fps,
-            preview_fps=preview_fps,
-            tick_rate=tick_rate,
-            aa_samples=aa_samples,
-            grid_step=grid_step,
-            glyph_min_px=glyph_min_px,
-            crf=crf,
-            preset=preset,
-            seed=seed,
-            ramp=ramp,
-            font=font,
-            color=color,
-            dither=dither,
-            log_format=log_format,
-        )
+        settings = Settings.model_validate(values)
     except ValidationError as error:
         raise typer.BadParameter(str(error)) from error
+    explicit = frozenset(key for key in values if _explicit(ctx, key))
+    ctx.obj = CliSettings(settings, explicit, _scene_options(scene_option or []))
+    _configure_logging(settings.log_format)
+
+
+def _configure_logging(log_format: Literal["json", "text"]) -> None:
+    """Send logs to stderr so headless text output remains machine readable."""
     renderer = (
         structlog.processors.JSONRenderer()
         if log_format == "json"
@@ -130,24 +170,44 @@ def configure(
     )
 
 
-def _scene(settings: Settings, name: str) -> Runtime[object]:
-    matches = discover(settings.directory)
-    try:
-        if name not in matches:
-            raise ValueError(
-                f"Unknown scene {name!r}. Available: {', '.join(matches) or '(none)'}"
-            )
-        runtime = Runtime(load_scene(matches[name]), settings.context())
-        runtime.set_viewport(settings.width, settings.height)
-        return runtime
-    except ValueError as error:
-        raise typer.BadParameter(str(error)) from error
+def _resolve(
+    config: CliSettings,
+    paths: Mapping[str, Path],
+    name: str,
+    ctx: typer.Context,
+    options: Mapping[str, object],
+) -> tuple[Scene[object], Settings]:
+    """Resolve an authored scene and validate merged settings for one command."""
+    if name not in paths:
+        raise ValueError(
+            f"Unknown scene {name!r}. Available: {', '.join(paths) or '(none)'}"
+        )
+    subcommand = {
+        key: value
+        for key, value in options.items()
+        if key in Settings.model_fields and value is not None and _explicit(ctx, key)
+    }
+    scene = load_scene(paths[name])
+    scene.configure(config.scene_options)
+    values = config.settings.model_dump()
+    values.update(subcommand)
+    merged = Settings.model_validate(values)
+    resolved = merged.for_scene(scene, config.explicit | subcommand.keys())
+    _configure_logging(resolved.log_format)
+    return scene, resolved
+
+
+def _runtime(scene: Scene[object], settings: Settings) -> Runtime[object]:
+    """Start the engine with settings whose scene precedence is already applied."""
+    runtime = Runtime(scene, settings.context(), apply_scene_ramp=False)
+    runtime.set_viewport(settings.width, settings.height)
+    return runtime
 
 
 @app.command("list")
 def list_scenes(ctx: typer.Context) -> None:
     """List available scene names."""
-    for name in discover(cast(Settings, ctx.obj).directory):
+    for name in discover(cast(CliSettings, ctx.obj).settings.directory):
         typer.echo(name)
 
 
@@ -161,15 +221,30 @@ def inspect(
     ] = None,
     png: Annotated[Path | None, typer.Option(envvar="ASCII_PNG")] = None,
     text: Annotated[Path | None, typer.Option(envvar="ASCII_TEXT")] = None,
+    events: Annotated[Path | None, typer.Option(envvar="ASCII_EVENTS")] = None,
 ) -> None:
     """Dump a scene at a time or a zero-based output frame number."""
     if at is not None and frame_number is not None:
         raise typer.BadParameter("Choose either --at or --frame")
-    settings = cast(Settings, ctx.obj)
+    config = cast(CliSettings, ctx.obj)
+    try:
+        script, settings = _resolve(
+            config, discover(config.settings.directory), scene, ctx, {}
+        )
+        runtime = _runtime(script, settings)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
     seconds = at if at is not None else (frame_number or 0) / settings.fps
     if not math.isfinite(seconds):
         raise typer.BadParameter("Time must be finite")
-    runtime = _scene(settings, scene)
+    try:
+        for event in load_inputs(events) if events is not None else ():
+            if event.seconds > seconds:
+                break
+            runtime.advance(event.seconds)
+            runtime.send(event.message)
+    except (OSError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from error
     runtime.advance(seconds)
     frame = runtime.frame()
     if png is not None:
@@ -190,30 +265,40 @@ def export(
     ] = DEFAULT_DURATION,
     ffmpeg: Annotated[str, typer.Option(envvar="ASCII_FFMPEG")] = "ffmpeg",
     overwrite: Annotated[bool, typer.Option(envvar="ASCII_OVERWRITE")] = False,
+    fps: Annotated[int | None, typer.Option("--fps", min=1)] = None,
     loop: LoopFlag = False,
     loop_fade: FadeOption = DEFAULT_FADE_SECONDS,
     loop_ease: EasingOption = "sine",
+    events: Annotated[Path | None, typer.Option(envvar="ASCII_EVENTS")] = None,
 ) -> None:
     """Render a scene to MP4 at a fixed frame rate."""
-    settings = cast(Settings, ctx.obj)
-    runtime = _scene(settings, scene)
+    config = cast(CliSettings, ctx.obj)
+    options = locals()
     try:
-        frames: Iterable[Sample] = timed_frames(runtime, duration, settings.fps)
-        if loop:
-            if not math.isfinite(duration) or duration <= 0:
-                raise ValueError("Duration must be finite and positive")
+        script, settings = _resolve(
+            config, discover(config.settings.directory), scene, ctx, options
+        )
+        runtime = _runtime(script, settings)
+        frames: Iterable[Sample] = timed_frames(
+            runtime,
+            settings.duration,
+            settings.fps,
+            load_inputs(events) if events is not None else (),
+            speed=settings.speed,
+        )
+        if settings.loop:
+            seam = LoopSeam.named(
+                settings.loop_fade, settings.loop_ease, script.easing_functions()
+            )
             frames = loop_frames(
-                frames,
-                math.ceil(duration * settings.fps),
-                settings.fps,
-                LoopSeam(loop_fade, loop_ease),
+                frames, math.ceil(settings.duration * settings.fps), settings.fps, seam
             )
         encode(
             frames,
             settings.rasterizer(),
             output,
             settings.fps,
-            ffmpeg=ffmpeg,
+            ffmpeg=settings.ffmpeg,
             overwrite=overwrite,
             crf=settings.crf,
             preset=settings.preset,
@@ -237,6 +322,7 @@ def view(
         int | None, typer.Option(envvar="ASCII_EXPORT_HEIGHT")
     ] = None,
     ffmpeg: Annotated[str, typer.Option(envvar="ASCII_FFMPEG")] = "ffmpeg",
+    non_interactive: Annotated[bool, typer.Option("--non-interactive")] = False,
     loop: LoopFlag = False,
     loop_export: Annotated[
         bool | None,
@@ -246,35 +332,42 @@ def view(
     loop_ease: EasingOption = "sine",
 ) -> None:
     """Play continuously or loop at the clip duration."""
-    from .viewer import Playback, Viewer
-
-    settings = cast(Settings, ctx.obj)
-    scenes = discover(settings.directory)
-    if scene is None:
-        scene = next(iter(scenes), None)
-    if scene not in scenes:
+    config = cast(CliSettings, ctx.obj)
+    if config.settings.non_interactive or non_interactive:
         raise typer.BadParameter(
-            f"Unknown scene {scene!r}. Available: {', '.join(scenes) or '(none)'}"
+            "Viewer disabled in noninteractive mode. Use inspect or export."
         )
-    if not math.isfinite(duration) or duration <= 0:
-        raise typer.BadParameter("Duration must be finite and positive")
-    width = settings.width if export_width is None else export_width
-    height = settings.height if export_height is None else export_height
+    scenes = discover(config.settings.directory)
+    name = scene if scene is not None else next(iter(scenes), "")
+    options = locals()
+
+    def resolve(name: str) -> tuple[Scene[object], Settings]:
+        """Apply this invocation's overrides when a new scene is selected."""
+        return _resolve(config, scenes, name, ctx, options)
+
     try:
+        script, settings = resolve(name)
+        if settings.non_interactive:
+            raise ValueError("Viewer disabled in noninteractive mode")
+        from .viewer import Playback, Viewer
+
         Viewer(
             settings,
             scenes,
-            scene,
+            name,
             Playback(
-                duration,
-                export_dir,
-                width,
-                height,
-                ffmpeg,
-                loop,
-                LoopSeam(loop_fade, loop_ease),
-                loop_export,
+                settings.duration,
+                settings.export_dir,
+                settings.export_width or settings.width,
+                settings.export_height or settings.height,
+                settings.ffmpeg,
+                settings.loop,
+                LoopSeam.named(
+                    settings.loop_fade, settings.loop_ease, script.easing_functions()
+                ),
+                settings.loop_export,
             ),
+            resolve_scene=resolve,
         ).run()
     except (OSError, ValueError) as error:
         raise typer.BadParameter(str(error)) from error

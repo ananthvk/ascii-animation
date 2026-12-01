@@ -1,7 +1,7 @@
 """Pygame scene player with an independent recording transport."""
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -18,14 +18,14 @@ from .playback import Player
 from .pointer import PointerInput, Position
 from .raster import raster_sample
 from .recording import CaptureState, ReplayRecording
-from .runtime import Key, Message, Runtime
+from .runtime import Key, Message, Runtime, Scene
 from .settings import DEFAULT_AA_SAMPLES, Settings
 from .video import encode, timed_frames
 
 MIN_VIEWER_WIDTH = 816
 MIN_VIEWER_HEIGHT = 320
 UNIT = 8
-TOOLBAR_HEIGHT = 16 * UNIT
+TOOLBAR_HEIGHT = 21 * UNIT
 CONTROL_HEIGHT = 4 * UNIT
 CONTROL_FONT_PX = 15
 MILLISECONDS = 1000
@@ -56,6 +56,10 @@ type Action = Literal[
     "loop_export",
     "ease",
     "aa",
+    "hide",
+    "fullscreen",
+    "slower",
+    "faster",
 ]
 SHORTCUTS: dict[int, Action] = {
     pygame.K_LEFT: "prev",
@@ -70,11 +74,18 @@ SHORTCUTS: dict[int, Action] = {
     pygame.K_LEFTBRACKET: "coarser",
     pygame.K_RIGHTBRACKET: "finer",
     pygame.K_l: "loop",
+    pygame.K_MINUS: "slower",
+    pygame.K_KP_MINUS: "slower",
+    pygame.K_PLUS: "faster",
+    pygame.K_EQUALS: "faster",
+    pygame.K_KP_PLUS: "faster",
 }
 
 
 @dataclass(frozen=True)
 class Button:
+    """Describe a labeled, hit-tested viewer action and its availability."""
+
     action: Action
     text: str
     rect: pygame.Rect
@@ -83,6 +94,8 @@ class Button:
 
 @dataclass(frozen=True)
 class Playback:
+    """Configure preview repeat and the viewer's export destinations and dimensions."""
+
     duration: float
     export_dir: Path
     export_width: int
@@ -94,9 +107,19 @@ class Playback:
 
 
 class Viewer:
+    """Host the scene transport, mouse adapter, and optional pygame toolbar."""
+
     def __init__(
-        self, settings: Settings, paths: dict[str, Path], name: str, playback: Playback
+        self,
+        settings: Settings,
+        paths: dict[str, Path],
+        name: str,
+        playback: Playback,
+        *,
+        resolve_scene: Callable[[str], tuple[Scene[object], Settings]] | None = None,
     ) -> None:
+        """Prepare the viewer without opening a native window."""
+        self.resolve_scene = resolve_scene
         self.paths = paths
         self.names = list(paths)
         self.index = self.names.index(name)
@@ -106,10 +129,20 @@ class Viewer:
         self.export_raster = settings.rasterizer(
             playback.export_width, playback.export_height
         )
-        self.width = max(MIN_VIEWER_WIDTH, settings.width)
-        self.canvas_size = settings.width, settings.height
+        self.hud = settings.hud
+        self.fullscreen = settings.fullscreen
+        self._windowed_size = (
+            max(MIN_VIEWER_WIDTH, settings.width),
+            max(
+                MIN_VIEWER_HEIGHT, settings.height + (TOOLBAR_HEIGHT if self.hud else 0)
+            ),
+        )
+        self.window_size = self._windowed_size
+        self.width = self.window_size[0]
+        self.canvas_rect = self._canvas_rect()
+        self.canvas_size = self.canvas_rect.size
+        self.raster = self.raster.with_size(*self.canvas_size)
         self.cols, self.rows = settings.cols, settings.rows
-        self.canvas_x = (self.width - settings.width) // 2
         self.pointer = PointerInput()
         self.keys: set[str] = set()
         self.show_help = False
@@ -123,7 +156,10 @@ class Viewer:
         runtime = self._load(name)
         runtime.set_viewport(*self.canvas_size)
         self.player = Player(
-            runtime, playback.duration, self.seam if playback.loop else None
+            runtime,
+            playback.duration,
+            self.seam if playback.loop else None,
+            speed=settings.speed,
         )
         self.recording: ReplayRecording[object] = ReplayRecording(settings.fps)
         self.status = ""
@@ -131,36 +167,92 @@ class Viewer:
 
     @property
     def name(self) -> str:
+        """Return the filename stem of the selected scene."""
         return self.names[self.index]
 
     @property
     def runtime(self) -> Runtime[object]:
+        """Expose the runtime currently owned by the player."""
         return self.player.runtime
 
     @property
     def seconds(self) -> float:
+        """Return the current simulation playhead."""
         return self.player.seconds
 
     @property
     def paused(self) -> bool:
+        """Report whether the simulation clock is paused."""
         return self.player.paused
 
     def _send(self, message: Message) -> None:
+        """Route input to the scene and checkpoint any resulting state change."""
         model, enabled = self.runtime.model, self.runtime.input_enabled
         self.runtime.send(message)
         if self.runtime.model is not model or self.runtime.input_enabled != enabled:
             self.recording.checkpoint(self.player)
 
     def _load(self, name: str) -> Runtime[object]:
+        """Load a scene with resolved preferences and the active viewer grid."""
+        if self.resolve_scene is None:
+            scene = load_scene(self.paths[name])
+            preferences = self.settings.for_scene(scene, ())
+        else:
+            scene, preferences = self.resolve_scene(name)
+        if preferences.non_interactive:
+            raise ValueError(f"Viewer disabled for scene {name!r}")
         ctx = replace(
-            self.settings.context(),
+            preferences.context(),
             cols=self.cols,
             rows=self.rows,
             aa_samples=self.aa_samples,
         )
-        return Runtime(load_scene(self.paths[name]), ctx)
+        return Runtime(scene, ctx, apply_scene_ramp=False)
+
+    @property
+    def _toolbar_top(self) -> int:
+        """Return the first row of the toolbar in window pixels."""
+        return self.window_size[1] - TOOLBAR_HEIGHT
+
+    def _canvas_rect(self) -> pygame.Rect:
+        """Fit the authored viewport aspect into the available window area."""
+        w, h = self.window_size
+        height = max(1, h - (TOOLBAR_HEIGHT if self.hud else 0))
+        ideal = pygame.Rect(0, 0, self.settings.width, self.settings.height)
+        return ideal.fit(pygame.Rect(0, 0, w, height))
+
+    def _sync_canvas(self, size: tuple[int, int]) -> None:
+        """Update pointer mapping and renderer without changing the grid."""
+        self.window_size = size
+        self.width = size[0]
+        self._cancel_input()
+        self.canvas_rect = self._canvas_rect()
+        self.canvas_size = self.canvas_rect.size
+        self.raster = self.raster.with_size(*self.canvas_size)
+        self.runtime.set_viewport(*self.canvas_size)
+        self.recording.checkpoint(self.player)
+
+    def _set_window(self) -> pygame.Surface:
+        """Select desktop fullscreen or restore the last windowed size."""
+        if self.fullscreen:
+            screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            screen = pygame.display.set_mode(self._windowed_size, pygame.RESIZABLE)
+        self._sync_canvas(screen.get_size())
+        return screen
+
+    def _curve_names(self) -> tuple[str, ...]:
+        """Combine engine and current scene easing names for the UI."""
+        return tuple(dict.fromkeys((*EASINGS, *self.runtime.scene.easing_functions())))
+
+    def _seam(self, name: str) -> LoopSeam:
+        """Resolve an easing for the active scene without changing the fade time."""
+        return LoopSeam.named(
+            self.seam.seconds, name, self.runtime.scene.easing_functions()
+        )
 
     def _grid_target(self, finer: bool) -> tuple[int, int]:
+        """Compute the next grid size from the density step."""
         if not finer:
             return (
                 max(1, min(self.cols - 1, round(self.cols / self.settings.grid_step))),
@@ -172,6 +264,7 @@ class Viewer:
         )
 
     def _resize_grid(self, cols: int, rows: int) -> None:
+        """Change cell density without changing art bounds or resetting time."""
         if (cols, rows) == (self.cols, self.rows):
             return
         self._cancel_input()
@@ -181,17 +274,10 @@ class Viewer:
         self.cols, self.rows = cols, rows
         self.recording.checkpoint(self.player)
 
-    def _resize_window(self, width: int, height: int) -> None:
-        self.width = width
-        self.canvas_x = 0
-        self._cancel_input()
-        size = width, height - TOOLBAR_HEIGHT
-        self.canvas_size = size
-        self.raster = self.raster.with_size(*size)
-        self.runtime.set_viewport(*size)
-        self.recording.checkpoint(self.player)
-
     def buttons(self) -> list[Button]:
+        """Lay out the controls visible and active in the current HUD state."""
+        if not self.hud:
+            return []
         active = self.recording.active
         paused = self.recording.state is CaptureState.PAUSED
         switch = len(self.names) > 1
@@ -216,7 +302,7 @@ class Viewer:
                     text,
                     pygame.Rect(
                         x,
-                        self.canvas_size[1] + 4 * UNIT,
+                        self._toolbar_top + 4 * UNIT,
                         width,
                         CONTROL_HEIGHT,
                     ),
@@ -244,16 +330,35 @@ class Viewer:
                 Button(
                     action,
                     title,
-                    pygame.Rect(
-                        x, self.canvas_size[1] + 9 * UNIT, width, CONTROL_HEIGHT
-                    ),
+                    pygame.Rect(x, self._toolbar_top + 9 * UNIT, width, CONTROL_HEIGHT),
                     grid_enabled if action in ("coarser", "finer") else True,
+                )
+            )
+            x += width + UNIT
+        x = 2 * UNIT
+        window_actions: tuple[tuple[Action, str], ...] = (
+            ("slower", "- Speed"),
+            ("faster", "+ Speed"),
+            ("hide", "Hide HUD"),
+            ("fullscreen", "Windowed" if self.fullscreen else "Fullscreen"),
+        )
+        for action, title in window_actions:
+            width = self.font.size(title)[0] + 2 * UNIT
+            buttons.append(
+                Button(
+                    action,
+                    title,
+                    pygame.Rect(
+                        x, self._toolbar_top + 14 * UNIT, width, CONTROL_HEIGHT
+                    ),
+                    True,
                 )
             )
             x += width + UNIT
         return buttons
 
     def _save(self, action: Literal["save", "export"]) -> None:
+        """Export a recording or a fresh clip at the configured output rate."""
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         source = "recording" if action == "save" else self.name
         output = self.playback.export_dir / f"{source}-{timestamp}.mp4"
@@ -264,7 +369,12 @@ class Viewer:
         else:
             runtime = self._load(self.name)
             runtime.set_viewport(*self.export_raster.size)
-            frames = timed_frames(runtime, self.playback.duration, self.settings.fps)
+            frames = timed_frames(
+                runtime,
+                self.playback.duration,
+                self.settings.fps,
+                speed=self.player.speed,
+            )
             count = math.ceil(self.playback.duration * self.settings.fps)
         if self.loop_export:
             frames = loop_frames(frames, count, self.settings.fps, self.seam)
@@ -280,6 +390,7 @@ class Viewer:
         self.status = f"Saved {output.name}"
 
     def action(self, action: Action, screen: pygame.Surface) -> None:
+        """Apply a toolbar or keyboard action to the active session."""
         try:
             match action:
                 case "prev" | "next" if len(self.names) > 1:
@@ -290,6 +401,14 @@ class Viewer:
                     next_runtime.set_viewport(*self.canvas_size)
                     self.player.runtime = next_runtime
                     self.player.restart()
+                    name = (
+                        self.seam.easing
+                        if self.seam.easing in self._curve_names()
+                        else "sine"
+                    )
+                    self.seam = self._seam(name)
+                    if self.player.loop is not None:
+                        self.player.set_loop(self.seam)
                     self.index = index
                     self.status = ""
                 case "play":
@@ -307,12 +426,25 @@ class Viewer:
                 case "loop_export":
                     self.loop_export = not self.loop_export
                 case "ease":
-                    easing = EASINGS[
-                        (EASINGS.index(self.seam.easing) + 1) % len(EASINGS)
-                    ]
-                    self.seam = replace(self.seam, easing=easing)
+                    names = self._curve_names()
+                    easing = names[(names.index(self.seam.easing) + 1) % len(names)]
+                    self.seam = self._seam(easing)
                     if self.player.loop is not None:
                         self.player.set_loop(self.seam)
+                case "slower" | "faster":
+                    step = self.settings.speed_step
+                    speed = self.player.speed
+                    self.player.speed = max(
+                        min(step, speed),
+                        speed + (step if action == "faster" else -step),
+                    )
+                case "hide":
+                    self.hud = not self.hud
+                    self.show_help = False
+                    self._sync_canvas(screen.get_size())
+                case "fullscreen":
+                    self.fullscreen = not self.fullscreen
+                    self._set_window()
                 case "aa":
                     self.aa_samples = (
                         0
@@ -337,7 +469,17 @@ class Viewer:
                 case "export":
                     self._show_export(screen)
                     self._save("export")
-            if action in ("prev", "next", "play", "reset", "loop", "ease", "aa"):
+            if action in (
+                "prev",
+                "next",
+                "play",
+                "reset",
+                "loop",
+                "ease",
+                "aa",
+                "slower",
+                "faster",
+            ):
                 self.recording.checkpoint(self.player)
         except (OSError, ValueError) as error:
             self.status = str(error)
@@ -346,16 +488,22 @@ class Viewer:
             )
 
     def _show_export(self, screen: pygame.Surface) -> None:
+        """Present export status before the synchronous encoder starts."""
         self._exported = True
         self.status = "Encoding MP4..."
-        self._toolbar(screen)
+        if self.hud:
+            self._toolbar(screen)
         pygame.display.flip()
 
     def _toolbar(self, screen: pygame.Surface) -> None:
-        top = self.canvas_size[1]
+        """Draw status and controls outside the scene viewport."""
+        top = self._toolbar_top
         screen.fill(PANEL, (0, top, self.width, TOOLBAR_HEIGHT))
         marker = "PLAYING" if not self.paused else "PAUSED"
-        status = f"{self.name}  /  {marker}  {self.seconds:05.2f}s"
+        status = (
+            f"{self.name} / {marker} {self.seconds:05.2f}s / {self.player.speed:.4g}x"
+            f" / Grid {self.cols} x {self.rows}"
+        )
         screen.blit(self.font.render(status, True, TEXT), (2 * UNIT, top + UNIT))
         recording = self.recording
         if recording.available:
@@ -372,23 +520,27 @@ class Viewer:
             pygame.draw.rect(screen, EDGE if hovered else PANEL, button.rect, width=1)
             title = self.font.render(button.text, True, color)
             screen.blit(title, title.get_rect(center=button.rect.center))
-        grid = f"{self.cols} x {self.rows} cells / {self.canvas_size[0]} x {top} px"
-        size_note = self.font.render(grid, True, SUBTLE)
+        size_note = self.font.render(
+            f"{self.canvas_size[0]} x {self.canvas_size[1]} px", True, SUBTLE
+        )
         screen.blit(
-            size_note, (self.width - 2 * UNIT - size_note.get_width(), top + 13 * UNIT)
+            size_note, (self.width - 2 * UNIT - size_note.get_width(), top + 18 * UNIT)
         )
         if self.status:
             note = self.font.render(self.status, True, SUBTLE)
-            screen.blit(note, (2 * UNIT, top + 13 * UNIT))
+            screen.blit(note, (2 * UNIT, top + 18 * UNIT))
 
     def draw(self, screen: pygame.Surface, frame: Sample) -> None:
-        screen.fill(PANEL)
-        screen.blit(raster_sample(frame, self.raster.with_grid), (self.canvas_x, 0))
-        self._toolbar(screen)
+        """Present the scene and any enabled viewer controls."""
+        screen.fill((0, 0, 0))
+        screen.blit(raster_sample(frame, self.raster.with_grid), self.canvas_rect)
+        if self.hud:
+            self._toolbar(screen)
         if self.show_help:
             self._help_overlay(screen)
 
     def _help_overlay(self, screen: pygame.Surface) -> None:
+        """Present scrollable scene help and viewer shortcuts."""
         padding = 3 * UNIT
         area = pygame.Rect(
             padding,
@@ -410,7 +562,8 @@ class Viewer:
             "L: repeat preview   Clip loop: crossfade exported clips",
             "Ease: choose the curve for the loop seam",
             "AA: toggle subcell smoothing   F9: export scene",
-            "? or Esc: close help",
+            "+ / -: change speed    H: hide or restore the viewer HUD",
+            "F11: toggle fullscreen   ? or Esc: close help",
         )
         char_width = max(1, self.font.size("M")[0])
         width = max(1, (area.width - 2 * padding) // char_width)
@@ -428,11 +581,12 @@ class Viewer:
             screen.blit(image, (area.x + padding, area.y + padding + row * line_height))
 
     def _cell(self, pos: tuple[int, int]) -> Position:
+        """Translate a window pointer position into logical scene cells."""
         x, y = pos
-        x -= self.canvas_x
-        return self.raster.cell_at(x, y)
+        return self.raster.cell_at(x - self.canvas_rect.x, y - self.canvas_rect.y)
 
     def _cancel_input(self) -> None:
+        """Clear interrupted mouse and keyboard state before a transition."""
         for message in self.pointer.cancel(monotonic()):
             self._send(message)
         for name in self.keys:
@@ -440,6 +594,7 @@ class Viewer:
         self.keys.clear()
 
     def _key(self, event: pygame.event.Event, screen: pygame.Surface) -> bool:
+        """Route viewer shortcuts and scene keyboard events."""
         down = event.type == pygame.KEYDOWN
         name = pygame.key.name(event.key)
         if not down:
@@ -454,6 +609,10 @@ class Viewer:
             return True
         if getattr(event, "unicode", "") == "?" or event.key == pygame.K_QUESTION:
             self.action("help", screen)
+        elif event.key == pygame.K_h:
+            self.action("hide", screen)
+        elif event.key == pygame.K_F11:
+            self.action("fullscreen", screen)
         elif self.show_help:
             if event.key in (pygame.K_UP, pygame.K_DOWN):
                 self.help_scroll = max(
@@ -476,18 +635,22 @@ class Viewer:
         return True
 
     def event(self, event: pygame.event.Event, screen: pygame.Surface) -> bool:
+        """Translate a pygame event and report whether to keep the window open."""
         if event.type == pygame.QUIT:
             return False
         if event.type in (pygame.KEYDOWN, pygame.KEYUP):
             return self._key(event, screen)
         if event.type == pygame.WINDOWFOCUSLOST:
             self._cancel_input()
-        if event.type == pygame.VIDEORESIZE:
-            width = max(MIN_VIEWER_WIDTH, event.w)
-            height = max(MIN_VIEWER_HEIGHT, event.h)
-            if (width, height) != event.size:
-                pygame.display.set_mode((width, height), pygame.RESIZABLE)
-            self._resize_window(width, height)
+        if event.type == pygame.VIDEORESIZE and not self.fullscreen:
+            self._windowed_size = (
+                max(MIN_VIEWER_WIDTH, event.w),
+                max(MIN_VIEWER_HEIGHT, event.h),
+            )
+            if self._windowed_size != event.size:
+                self._set_window()
+            else:
+                self._sync_canvas(self._windowed_size)
         if self.show_help:
             if (
                 event.type == pygame.MOUSEBUTTONDOWN
@@ -526,6 +689,7 @@ class Viewer:
         return True
 
     def _toolbar_click(self, event: pygame.event.Event, screen: pygame.Surface) -> bool:
+        """Consume mouse presses over a viewer control."""
         for button in self.buttons():
             if button.rect.collidepoint(event.pos):
                 if button.enabled:
@@ -534,11 +698,12 @@ class Viewer:
         return False
 
     def run(self) -> None:
+        """Open and drive the native viewer unless prohibited by settings."""
+        if self.settings.non_interactive:
+            raise ValueError("Viewer disabled in noninteractive mode")
         pygame.display.init()
         try:
-            screen = pygame.display.set_mode(
-                (self.width, self.canvas_size[1] + TOOLBAR_HEIGHT), pygame.RESIZABLE
-            )
+            screen = self._set_window()
             pygame.display.set_caption("ASCII Animation")
             clock = pygame.time.Clock()
             elapsed = 0.0
@@ -547,6 +712,7 @@ class Viewer:
                 if self.player.advance(elapsed):
                     self._cancel_input()
                 for event in pygame.event.get():
+                    screen = pygame.display.get_surface() or screen
                     if not self.event(event, screen):
                         return
                 for message in self.pointer.holds(monotonic()):
@@ -564,6 +730,7 @@ class Viewer:
 
 
 def _modifiers(bits: int) -> frozenset[str]:
+    """Read backend flags as backend-neutral modifier names."""
     return frozenset(
         name
         for name, flag in (

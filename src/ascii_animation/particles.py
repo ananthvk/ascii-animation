@@ -9,6 +9,8 @@ from .layout import Layout, Point
 
 @dataclass(frozen=True)
 class Particle:
+    """Describe a styled particle and its time-based trajectory."""
+
     origin: Point
     velocity: Point
     born: float
@@ -17,13 +19,16 @@ class Particle:
     acceleration: Point = (0, 0)
 
     def __post_init__(self) -> None:
+        """Reject particles with no positive lifetime."""
         if self.lifespan <= 0:
             raise ValueError("Particle lifespan must be positive")
 
     def alive(self, seconds: float) -> bool:
+        """Check whether this time falls in the particle lifetime."""
         return self.born <= seconds < self.born + self.lifespan
 
     def position(self, seconds: float) -> Point:
+        """Evaluate position under constant acceleration at the supplied time."""
         age = seconds - self.born
         x, y = self.origin
         vx, vy = self.velocity

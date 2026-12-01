@@ -1,6 +1,6 @@
 import math
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, replace
 from enum import IntEnum
@@ -17,6 +17,8 @@ TICKS_PER_SECOND = 60
 
 @dataclass(frozen=True)
 class Context:
+    """Carry the logical grid, drawing options, seed, and simulation rate."""
+
     cols: int
     rows: int
     seed: int = 0
@@ -30,6 +32,7 @@ class Context:
         return Layout(self.cols, self.rows, design_cols, design_rows)
 
     def frame(self) -> Frame:
+        """Allocate an empty frame matching this context."""
         return Frame(self.cols, self.rows)
 
     def paint(
@@ -40,6 +43,7 @@ class Context:
         *,
         dither: bool | None = None,
     ) -> None:
+        """Convert a scalar field to cells using the scene ramp and dithering."""
         paint_intensity(
             frame,
             values,
@@ -49,6 +53,7 @@ class Context:
         )
 
     def shade(self, brightness: float) -> str:
+        """Choose a single glyph without spatial dithering."""
         level = max(0, min(1, brightness)) * (len(self.ramp) - 1)
         return self.ramp[math.floor(level + 0.5)]
 
@@ -64,6 +69,8 @@ class Loaded(SceneEvent):
 
 @dataclass(frozen=True)
 class GridResized(SceneEvent):
+    """Report new and previous logical grid dimensions."""
+
     previous: tuple[int, int]
     cols: int
     rows: int
@@ -71,6 +78,8 @@ class GridResized(SceneEvent):
 
 @dataclass(frozen=True)
 class ViewportResized(SceneEvent):
+    """Report the art area in physical pixels before any viewer controls."""
+
     width: int
     height: int
 
@@ -84,15 +93,20 @@ class DrawingOptionsChanged(SceneEvent):
 
 @dataclass(frozen=True)
 class Tick(SceneEvent):
+    """Identify a fixed simulation step and its rate in hertz."""
+
     number: int
     rate: int = TICKS_PER_SECOND
 
     @property
     def seconds(self) -> float:
+        """Return the absolute simulation time of this step."""
         return self.number / self.rate
 
 
 class PointerButton(IntEnum):
+    """Name common mouse buttons without importing a viewer backend."""
+
     NONE = 0
     LEFT = 1
     MIDDLE = 2
@@ -104,6 +118,8 @@ type PointerKind = Literal["hover", "leave", "press", "hold", "release", "click"
 
 @dataclass(frozen=True)
 class Pointer(SceneEvent):
+    """Deliver a typed gesture in logical grid coordinates."""
+
     kind: PointerKind
     x: int
     y: int
@@ -115,6 +131,8 @@ class Pointer(SceneEvent):
 
 @dataclass(frozen=True)
 class Key(SceneEvent):
+    """Deliver a normalized keyboard press or release."""
+
     name: str
     kind: Literal["down", "up"] = "down"
     modifiers: frozenset[str] = frozenset()
@@ -126,37 +144,75 @@ type Message = SceneEvent
 
 @dataclass(frozen=True)
 class InputEnabled:
+    """Ask the runtime to gate pointer and keyboard events."""
+
     enabled: bool
 
 
 @dataclass(frozen=True)
 class Transition[M]:
+    """Pair the next scene model with optional runtime commands."""
+
     model: M
     commands: tuple[InputEnabled, ...] = ()
 
 
 class Scene[M](ABC):
+    """Define an Elm-style scene using a caller-selected model type."""
+
     ramp: str | None = None
     capture_keys: frozenset[str] = frozenset()
+
+    def configure(self, options: Mapping[str, str]) -> None:
+        """Validate optional scene parameters before the model is initialized."""
+        if options:
+            raise ValueError(f"Unknown scene options: {', '.join(options)}")
+
+    def settings_defaults(self) -> Mapping[str, object]:
+        """Supply engine setting defaults for this scene by field name."""
+        return {}
+
+    def easing_functions(self) -> Mapping[str, Callable[[float], float]]:
+        """Expose named pure easing curves for preview and clip seams."""
+        return {}
 
     def help(self, model: M) -> Sequence[str]:
         """Optional scene controls shown by the viewer; may depend on model state."""
         return ()
 
     @abstractmethod
-    def init(self, ctx: Context) -> M: ...
+    def init(self, ctx: Context) -> M:
+        """Construct the initial model for the resolved context."""
+        ...
 
     @abstractmethod
-    def update(self, model: M, msg: Message) -> Transition[M]: ...
+    def update(self, model: M, msg: Message) -> Transition[M]:
+        """Return the next model and commands for a message."""
+        ...
 
     @abstractmethod
-    def view(self, model: M, ctx: Context) -> Sequence[Layer]: ...
+    def view(self, model: M, ctx: Context) -> Sequence[Layer]:
+        """Describe the current model as back-to-front layers."""
+        ...
 
 
 class Runtime[M]:
-    def __init__(self, scene: Scene[M], ctx: Context) -> None:
+    """Apply scene transitions and render the current composed frame."""
+
+    def __init__(
+        self,
+        scene: Scene[M],
+        ctx: Context,
+        *,
+        apply_scene_ramp: bool = True,
+    ) -> None:
+        """Start a runtime with authored or already resolved view settings."""
         self.scene = scene
-        self.ctx = replace(ctx, ramp=scene.ramp if scene.ramp is not None else ctx.ramp)
+        self.ctx = (
+            replace(ctx, ramp=scene.ramp)
+            if apply_scene_ramp and scene.ramp is not None
+            else ctx
+        )
         self.viewport: tuple[int, int] | None = None
         self.reset()
 
@@ -165,6 +221,7 @@ class Runtime[M]:
         return copy(self)
 
     def reset(self) -> None:
+        """Reinitialize the model and report load and viewport state."""
         self.tick = 0
         self.input_enabled = True
         self.model = self.scene.init(self.ctx)
@@ -173,6 +230,7 @@ class Runtime[M]:
             self.send(ViewportResized(*self.viewport))
 
     def send(self, msg: Message) -> None:
+        """Apply a message and handle any returned commands."""
         if isinstance(msg, Pointer | Key) and not self.input_enabled:
             return
         result = self.scene.update(self.model, msg)
@@ -181,6 +239,7 @@ class Runtime[M]:
             self.input_enabled = command.enabled
 
     def set_viewport(self, width: int, height: int) -> None:
+        """Notify the scene when the physical art area changes."""
         if min(width, height) <= 0:
             raise ValueError("Viewport dimensions must be positive")
         if self.viewport != (width, height):
@@ -188,6 +247,7 @@ class Runtime[M]:
             self.send(ViewportResized(width, height))
 
     def resize(self, cols: int, rows: int) -> None:
+        """Change the cell grid while preserving the model and clock."""
         if min(cols, rows) <= 0:
             raise ValueError("Grid dimensions must be positive")
         previous = self.ctx.cols, self.ctx.rows
@@ -197,6 +257,7 @@ class Runtime[M]:
             self.send(GridResized(previous, cols, rows))
 
     def set_aa_samples(self, samples: int) -> None:
+        """Change the drawing sample count without resetting the scene."""
         if samples < 0:
             raise ValueError("Antialiasing samples must be nonnegative")
         if samples != self.ctx.aa_samples:
@@ -204,6 +265,7 @@ class Runtime[M]:
             self.send(DrawingOptionsChanged(samples))
 
     def advance(self, seconds: float) -> None:
+        """Dispatch fixed ticks through the requested simulation time."""
         if not math.isfinite(seconds) or seconds < 0:
             raise ValueError("Time must be finite and nonnegative")
         target = int(seconds * self.ctx.tick_rate + 1e-9)
@@ -214,6 +276,7 @@ class Runtime[M]:
             self.send(Tick(self.tick, self.ctx.tick_rate))
 
     def frame(self) -> Frame:
+        """Compose the layers returned by the scene view."""
         return compose(
             self.ctx.cols, self.ctx.rows, self.scene.view(self.model, self.ctx)
         )

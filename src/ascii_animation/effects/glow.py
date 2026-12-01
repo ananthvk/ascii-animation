@@ -23,11 +23,14 @@ KERNEL = (
 
 @dataclass(frozen=True)
 class Glow:
+    """Spread glyph light into the requested foreground or background planes."""
+
     strength: float = 0.22
     channels: EffectChannels = "background"
     glyph: str = "."
 
     def __post_init__(self) -> None:
+        """Validate the halo glyph and intensity."""
         Ink(self.glyph)
         if not 0 <= self.strength <= 1:
             raise ValueError("Glow strength must be between zero and one")

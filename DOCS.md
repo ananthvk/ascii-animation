@@ -225,3 +225,100 @@ functions write to the supplied frame. `frame.compose` blends layers and
 trusted factory. The `video` module exposes `timed_frames` and `encode`.
 `looping.loop_frames` applies a seam to an iterable with a declared length.
 `raster.raster_sample` resolves a frame or blend to pixels.
+
+## Design coordinates and text
+
+`ctx.layout(design_cols=80, design_rows=30)` returns a `Layout`. The design
+extent is independent of both screen pixels and the current render grid.
+`point(x, y)` scales positions or displacements, `cell(x, y)` rounds a
+position to a cell, and `inverse(x, y)` maps a pointer cell back to design
+space. Store moving objects in design coordinates, then map when drawing.
+On a resize, update any grid dimensions needed for input interpretation.
+The viewport preserves its aspect ratio when resized or fullscreen. Headless
+runs with a different output aspect intentionally use that new art rectangle.
+
+```python
+from ascii_animation import GlyphSize, Ink, TextStyle, styled_text
+
+# Inside view(model, ctx)
+layout = ctx.layout()
+brand = ctx.frame()
+style = TextStyle(
+    glyph=GlyphSize(*layout.text_size(2), bold=True),
+    ink=Ink(fg=(242, 232, 203), bg=(31, 26, 32), bg_alpha=0.85),
+    padding=1,
+    align="center",
+    border=Ink("+", (164, 128, 100)),
+)
+styled_text(brand, *layout.cell(2, 1), "OPEN", style)
+```
+
+`GlyphSize` measures an anchored glyph's bounding box in cell columns and
+rows. `TextStyle` groups glyph size, ink, alignment, padding, and optional
+border ink. `Alignment` accepts `left`, `center`, or `right`.
+`styled_text` lays out multiline text and accepts a minimum box width in
+cells. Use a separate top layer for labels when their glyphs span multiple
+cells. Styled text stays text in the grid: inspection shows each glyph at
+its origin, while PNG and MP4 show the larger raster glyph.
+
+`EffectChannels` accepts `foreground`, `background`, or `both`. Foreground
+includes glyph identity, text size metadata, color and opacity. Background
+includes fill color and opacity. All built-in effects accept `channels`.
+`Glow` defaults to `background` and `Glitter` defaults to `foreground`; the
+others default to `both`. Use `Glow(channels="foreground", glyph=".")` for a
+halo drawn from neighboring ASCII characters. `select_channels` supports
+the same contract in custom effects.
+
+## Script overrides and presentation settings
+
+A scene can override `settings_defaults()` with a mapping from `Settings`
+field names to defaults. Base engine defaults come first, then scene
+defaults, environment, and explicit CLI. For example, return
+`{"cols": 160, "rows": 60, "font": "monospace", "fps": 60}` for a dense scene.
+The legacy `Scene.ramp` acts as a scene default. Select a scene by name on the
+CLI to use its startup defaults. Switching scenes inside the viewer retains
+live window, grid, smoothing, and recording controls. The incoming scene
+gets its own model and resolved drawing context.
+
+Override `configure(options)` to accept scene-specific values. The mapping
+contains strings from repeated `--scene-option key=value` flags or the
+space-separated `ASCII_SCENE_OPTIONS` variable. Validate them before creating
+the model. For example, Sine Wave accepts `period`, `cycles`, and `title_size`.
+
+Override `easing_functions()` to return names mapped to pure
+`EasingCurve` callables accepting progress from zero to one. Scene names
+appear in the **Ease** control and work in headless `--loop-ease` as well.
+A custom curve may replace an engine curve of the same name. Endpoints are
+pinned to zero and one, values are clamped to that interval, and `cut`
+remains the hard seam. Sine Wave provides `quintic`.
+
+| Flag or control | Environment | Contract |
+| --- | --- | --- |
+| `--speed`, **+ / −** | `ASCII_SPEED` | Starting playback rate; defaults to 1×. |
+| `--speed-step` | `ASCII_SPEED_STEP` | Rate increment; defaults to 0.25×. |
+| `--hud` / `--no-hud`, **H** | `ASCII_HUD` | Toggle the engine toolbar. Scene-drawn titles remain visible. |
+| `--fullscreen` / `--windowed`, **F11** | `ASCII_FULLSCREEN` | Toggle desktop fullscreen and restore the prior window size. |
+| `export --fps` | `ASCII_FPS` | Override output FPS for a single export. The shared `--fps` also sets recording output FPS. |
+| `--non-interactive` | `NON_INTERACTIVE` | Refuse to start the native viewer. Inspection and export still work. |
+| `--events PATH` | `ASCII_EVENTS` | Replay timestamped keyboard and pointer input in `inspect` or `export`. |
+
+Preview speed scales the scene clock, and recordings preserve speed changes
+without altering output frame cadence. In a fresh export, `--duration` is
+the output duration before overlap; a speed of 2× advances the simulation by
+two seconds per second of video. Preview repeat uses scene time. The HUD
+reports the live multiplier and the cell grid.
+
+For headless input, provide a JSON list such as:
+
+```json
+[
+  {"type": "pointer", "at": 1.8, "kind": "click", "x": 54, "y": 12, "button": 1},
+  {"type": "key", "at": 2.5, "name": "d", "kind": "down"}
+]
+```
+
+`PointerSpec` and `KeySpec` validate the two shapes in `InputSpec`.
+`scripted.load_inputs` converts them into sorted `ScheduledInput` values.
+Coordinates use the configured logical grid, and events carry the same
+fields described in the input table. Export timestamps refer to clip time,
+while inspection timestamps are scene time. Input gating still applies.

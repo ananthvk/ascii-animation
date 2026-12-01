@@ -17,6 +17,8 @@ DEFAULT_RAMP = " .:-=+*#@"
 
 @dataclass(frozen=True)
 class Ink:
+    """Describe a glyph with independent foreground and background opacity."""
+
     glyph: str = "*"
     fg: RGB = WHITE
     bg: RGB = BLACK
@@ -24,6 +26,7 @@ class Ink:
     bg_alpha: float = 0
 
     def __post_init__(self) -> None:
+        """Validate that the glyph and channels fit the cell representation."""
         if len(self.glyph) != 1 or not self.glyph.isprintable():
             raise ValueError("Expected one printable glyph")
         if not (0 <= self.fg_alpha <= 1 and 0 <= self.bg_alpha <= 1):
@@ -50,7 +53,10 @@ DEFAULT_GLYPH_SIZE = GlyphSize()
 
 
 class Frame:
+    """Hold mutable row-major character and color planes for one grid."""
+
     def __init__(self, cols: int, rows: int) -> None:
+        """Allocate transparent cells without per-cell Python objects."""
         if min(cols, rows) < 1:
             raise ValueError("Grid dimensions must be positive")
         self.cols, self.rows = cols, rows
@@ -83,6 +89,7 @@ class Frame:
                 self.glyph_sizes.pop(i, None)
 
     def copy(self) -> Frame:
+        """Clone the planes and sparse glyph metadata for safe editing."""
         result = Frame(self.cols, self.rows)
         result.glyph[:] = self.glyph
         result.fg[:] = self.fg
@@ -94,9 +101,11 @@ class Frame:
 
     @property
     def nbytes(self) -> int:
+        """Report the backing NumPy array storage in bytes."""
         return sum(a.nbytes for a in (self.glyph, self.fg, self.bg, self.fa, self.ba))
 
     def text(self) -> str:
+        """Return a plain text grid with sized glyphs represented at their origins."""
         return "\n".join(
             "".join(row) for row in self.glyph.reshape(self.rows, self.cols)
         )
@@ -105,11 +114,15 @@ class Frame:
 class FrameEffect(Protocol):
     """Same-grid transform. Treat the input as borrowed and read-only."""
 
-    def __call__(self, frame: Frame, /) -> Frame: ...
+    def __call__(self, frame: Frame, /) -> Frame:
+        """Transform a borrowed frame and keep its grid dimensions."""
+        ...
 
 
 @dataclass
 class Layer:
+    """Combine a frame, its blend rule, and ordered opt-in effects."""
+
     frame: Frame
     blend: Blend = "over"
     effects: tuple[FrameEffect, ...] = ()
@@ -118,6 +131,7 @@ class Layer:
 def _over(
     dst: NDArray[np.uint8], da: Floats, src: NDArray[np.uint8], sa: Floats, blend: Blend
 ) -> None:
+    """Blend straight RGB and coverage into a destination plane in place."""
     remaining = da * (1 - sa)
     total = sa + remaining
     color = src * sa[:, None] + dst * remaining[:, None]
@@ -129,6 +143,7 @@ def _over(
 
 
 def compose(cols: int, rows: int, layers: Iterable[Layer]) -> Frame:
+    """Composite ordered layers and resolve one foreground glyph per cell origin."""
     out = Frame(cols, rows)
     for layer in layers:
         src = layer.frame

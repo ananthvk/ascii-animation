@@ -10,6 +10,7 @@ type Point = tuple[float, float]
 
 
 def _stroke(dx: float, dy: float) -> str:
+    """Choose an ASCII stroke from a screen-space direction."""
     if abs(dx) >= 2 * abs(dy):
         return "-"
     if abs(dy) >= 2 * abs(dx):
@@ -43,6 +44,7 @@ def line(
 def polyline(
     frame: Frame, points: Sequence[Point], ink: Ink, *, directional: bool = False
 ) -> None:
+    """Rasterize a connected sequence of cell-space points."""
     for start, end in zip(points, points[1:], strict=False):
         if tuple(map(round, start)) != tuple(map(round, end)):
             line(frame, start, end, ink, directional=directional)
@@ -63,6 +65,7 @@ def curve(
     end: float = 1,
     directional: bool = False,
 ) -> None:
+    """Sample a parametric path over the requested interval and draw it."""
     if samples < 2:
         raise ValueError("A curve needs at least two samples")
     points = [path(start + (end - start) * i / (samples - 1)) for i in range(samples)]
@@ -83,6 +86,7 @@ def bezier(
         raise ValueError("A Bezier needs three or four control points")
 
     def evaluate(t: float) -> Point:
+        """Evaluate the control polygon by successive interpolation."""
         working = list(points)
         while len(working) > 1:
             working = [
@@ -102,6 +106,7 @@ def polygon(
     fill: bool = False,
     directional: bool = False,
 ) -> None:
+    """Rasterize a closed polygon, with optional scanline fill."""
     if len(points) < 3:
         raise ValueError("A polygon needs at least three points")
     closed = [*points, points[0]]
@@ -126,6 +131,7 @@ def polygon(
 def rectangle(
     frame: Frame, start: Point, end: Point, ink: Ink, *, fill: bool = False
 ) -> None:
+    """Draw an axis-aligned outline or fill between opposing corners."""
     x, y = start
     nx, ny = end
     polygon(frame, [start, (nx, y), end, (x, ny)], ink, fill=fill)
@@ -134,6 +140,7 @@ def rectangle(
 def ellipse(
     frame: Frame, center: Point, radii: Point, ink: Ink, *, fill: bool = False
 ) -> None:
+    """Draw a sampled ellipse using independent horizontal and vertical radii."""
     x, y = center
     rx, ry = radii
     if min(rx, ry) < 0:
@@ -147,10 +154,12 @@ def ellipse(
 def circle(
     frame: Frame, center: Point, radius: float, ink: Ink, *, fill: bool = False
 ) -> None:
+    """Draw an ellipse with equal cell-space radii."""
     ellipse(frame, center, (radius, radius), ink, fill=fill)
 
 
 def label(frame: Frame, x: int, y: int, text: str, ink: Ink) -> None:
+    """Place one unscaled glyph per cell and leave spaces untouched."""
     for offset, glyph in enumerate(text):
         if glyph != " ":
             frame.put(x + offset, y, ink, glyph)

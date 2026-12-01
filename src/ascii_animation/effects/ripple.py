@@ -12,6 +12,8 @@ from .channels import EffectChannels, select_channels
 
 @dataclass(frozen=True)
 class Ripple:
+    """Displace cells around a traveling circular wave."""
+
     center: Point
     age: float
     speed: float = 18
@@ -20,6 +22,7 @@ class Ripple:
     channels: EffectChannels = "both"
 
     def __post_init__(self) -> None:
+        """Validate the wave center, age, speed, width, and amplitude."""
         if not all(
             math.isfinite(value)
             for value in (
@@ -35,6 +38,7 @@ class Ripple:
             raise ValueError("Ripple speed must be nonnegative and width positive")
 
     def __call__(self, frame: Frame) -> Frame:
+        """Sample the requested cell planes along the displaced positions."""
         if self.age < 0 or self.amplitude == 0:
             return frame
         rows, cols = np.ogrid[: frame.rows, : frame.cols]

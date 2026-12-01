@@ -1,7 +1,7 @@
 """Timing shared by continuous playback and finite clips with an overlap."""
 
 import math
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -9,6 +9,7 @@ from .frame import Frame
 
 DEFAULT_FADE_SECONDS = 0.5
 type Easing = Literal["sine", "linear", "smoothstep", "cut"]
+type EasingCurve = Callable[[float], float]
 EASINGS: tuple[Easing, ...] = ("sine", "linear", "smoothstep", "cut")
 
 
@@ -17,19 +18,38 @@ class LoopSeam:
     """Crossfade the end of a clip into its beginning over a time interval."""
 
     seconds: float = DEFAULT_FADE_SECONDS
-    easing: Easing = "sine"
+    easing: str = "sine"
+    curve: EasingCurve | None = None
 
     def __post_init__(self) -> None:
+        """Validate the overlap duration and easing name."""
         if not math.isfinite(self.seconds) or self.seconds < 0:
             raise ValueError("Loop fade must be finite and nonnegative")
-        if self.easing not in EASINGS:
+        if self.easing not in EASINGS and self.curve is None:
             raise ValueError("Unknown loop easing")
 
+    @classmethod
+    def named(
+        cls,
+        seconds: float,
+        name: str,
+        curves: Mapping[str, EasingCurve],
+    ) -> LoopSeam:
+        """Resolve a scene-provided curve or a built-in easing by name."""
+        return cls(seconds, name, curves.get(name))
+
     def overlap(self, duration: float) -> float:
+        """Clamp the overlap so the beginning and end remain disjoint."""
         return 0 if self.easing == "cut" else min(self.seconds, duration / 2)
 
     def weight(self, progress: float) -> float:
+        """Map seam progress to incoming image weight."""
         t = min(1, max(0, progress))
+        if self.curve is not None and 0 < t < 1:
+            value = self.curve(t)
+            if not math.isfinite(value):
+                raise ValueError(f"Non-finite weight from easing {self.easing!r}")
+            return min(1, max(0, value))
         if self.easing == "sine":
             return (1 - math.cos(math.pi * t)) / 2
         if self.easing == "smoothstep":

@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from pathlib import Path
 from typing import Literal
 
@@ -11,8 +12,9 @@ from pydantic import (
 )
 
 from .frame import DEFAULT_RAMP
+from .looping import DEFAULT_FADE_SECONDS
 from .raster import DEFAULT_GLYPH_MIN_PX, Rasterizer
-from .runtime import TICKS_PER_SECOND, Context
+from .runtime import TICKS_PER_SECOND, Context, Scene
 from .video import DEFAULT_CRF, DEFAULT_PRESET
 
 DEFAULT_WIDTH = 960
@@ -24,9 +26,12 @@ DEFAULT_PREVIEW_FPS = 60
 DEFAULT_AA_SAMPLES = 4
 DEFAULT_GRID_STEP = 1.15
 DEFAULT_DURATION = 4.0
+DEFAULT_SPEED = 1.0
+DEFAULT_SPEED_STEP = 0.25
 
 
 def default_scene_directory() -> Path:
+    """Find the checkout scenes folder or use the working directory."""
     checkout = Path(__file__).resolve().parents[2]
     if (checkout / "pyproject.toml").is_file() and (checkout / "scenes").is_dir():
         return checkout / "scenes"
@@ -34,7 +39,9 @@ def default_scene_directory() -> Path:
 
 
 class Settings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    """Validate engine, viewer, export, and scene-default values."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     directory: Path = default_scene_directory()
     width: PositiveInt = DEFAULT_WIDTH
@@ -56,14 +63,46 @@ class Settings(BaseModel):
     dither: bool = False
     log_format: Literal["json", "text"] = "json"
 
+    speed: float = Field(default=DEFAULT_SPEED, gt=0, allow_inf_nan=False)
+    speed_step: float = Field(default=DEFAULT_SPEED_STEP, gt=0, allow_inf_nan=False)
+    hud: bool = True
+    fullscreen: bool = False
+    non_interactive: bool = False
+    duration: float = Field(default=DEFAULT_DURATION, gt=0, allow_inf_nan=False)
+    export_dir: Path = Path(".")
+    export_width: PositiveInt | None = None
+    export_height: PositiveInt | None = None
+    ffmpeg: str = "ffmpeg"
+    loop: bool = False
+    loop_export: bool | None = None
+    loop_fade: float = Field(default=DEFAULT_FADE_SECONDS, ge=0, allow_inf_nan=False)
+    loop_ease: str = "sine"
+
+    def for_scene[M](self, scene: Scene[M], explicit: Collection[str]) -> Settings:
+        """Apply scene defaults below explicit environment and CLI values."""
+        defaults = dict(scene.settings_defaults())
+        if scene.ramp is not None:
+            defaults.setdefault("ramp", scene.ramp)
+        values = self.model_dump()
+        if invalid := defaults.keys() - values.keys():
+            raise ValueError(
+                f"Unknown scene setting defaults: {', '.join(sorted(invalid))}"
+            )
+        for key, value in defaults.items():
+            if key not in explicit:
+                values[key] = value
+        return Settings.model_validate(values)
+
     @field_validator("ramp")
     @classmethod
     def validate_ramp(cls, value: str) -> str:
+        """Require a nonempty palette of printable glyphs."""
         if not value or not value.isprintable():
             raise ValueError("Glyph ramp must contain printable characters")
         return value
 
     def context(self) -> Context:
+        """Build the backend-neutral scene drawing context."""
         return Context(
             self.cols,
             self.rows,
@@ -77,6 +116,7 @@ class Settings(BaseModel):
     def rasterizer(
         self, width: int | None = None, height: int | None = None
     ) -> Rasterizer:
+        """Build a pygame rasterizer using these grid and font settings."""
         return Rasterizer(
             self.width if width is None else width,
             self.height if height is None else height,

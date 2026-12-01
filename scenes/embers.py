@@ -48,6 +48,8 @@ OUTLINE = ((-6, -2), (-4, -5), (4, -5), (6, -2), (4, 3), (-4, 3))
 
 @dataclass(frozen=True)
 class Model:
+    """Hold the particle state, viewport grid, and input state for Embers."""
+
     grid: tuple[int, int]
     seed: int
     time: float = 0
@@ -58,6 +60,7 @@ class Model:
 
 
 def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
+    """Create a seed-stable group of sparks at a design position."""
     rng = Random(model.seed)
     sparks = tuple(
         Particle(
@@ -74,8 +77,11 @@ def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
 
 
 class Embers(Scene[Model]):
+    """Render a lantern and respond to pointer input with sparks."""
+
     @override
     def help(self, model: Model) -> tuple[str, ...]:
+        """List the lantern controls and current dithering state."""
         dither_status = "on" if model.dither else "off"
         return (
             "Left click: scatter sparks.",
@@ -86,10 +92,12 @@ class Embers(Scene[Model]):
 
     @override
     def init(self, ctx: Context) -> Model:
+        """Initialize the seed and grid used to interpret pointer events."""
         return Model((ctx.cols, ctx.rows), ctx.seed, dither=ctx.dither)
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
+        """Advance particles and apply measured pointer gestures."""
         layout = Layout(*model.grid)
         match msg:
             case Tick():
@@ -122,6 +130,7 @@ class Embers(Scene[Model]):
 
     @override
     def view(self, model: Model, ctx: Context) -> tuple[Layer, ...]:
+        """Draw the lantern in design coordinates and composite its foreground glow."""
         night, lamp, light = ctx.frame(), ctx.frame(), ctx.frame()
         night.bg[:] = NIGHT
         night.ba[:] = 1
@@ -144,6 +153,13 @@ class Embers(Scene[Model]):
         outline = [layout.point(x + dx, y + dy) for dx, dy in OUTLINE]
         polygon(lamp, outline, Ink(":", COPPER), directional=True)
         ellipse(lamp, layout.point(x, y - 6), layout.point(2, 1), Ink(".", COPPER))
+        size = GlyphSize(*layout.text_size())
+        if size != GlyphSize():
+            # Use the same apparent ink weight while sampling more outline cells.
+            wire = (lamp.fg == COPPER).all(axis=1) & (lamp.fa > 0)
+            lamp.glyph_sizes.update(
+                (int(index), size) for index in np.flatnonzero(wire)
+            )
         ellipse(
             light,
             layout.point(x, y + 0.4 * sin(model.time * 9)),
@@ -151,7 +167,6 @@ class Embers(Scene[Model]):
             Ink(ctx.shade(0.72), EMBER),
             fill=True,
         )
-        size = GlyphSize(*layout.text_size())
         light.put(*layout.cell(x, y), Ink(FLAME.at(model.time), GOLD), glyph_size=size)
         if model.hover is not None:
             light.put(*layout.cell(*model.hover), Ink("+", COPPER, fg_alpha=0.34))
@@ -185,4 +200,5 @@ class Embers(Scene[Model]):
 
 
 def create_scene() -> Embers:
+    """Construct a fresh lantern scene for discovery."""
     return Embers()

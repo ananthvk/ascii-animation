@@ -16,32 +16,45 @@ class Player[M]:
     loop: LoopSeam | None = None
     seconds: float = 0
     paused: bool = False
+    speed: float = 1
     _head: Runtime[M] | None = field(init=False, default=None)
 
     def __post_init__(self) -> None:
+        """Validate the nominal scene duration and playback speed."""
         if not math.isfinite(self.duration) or self.duration <= 0:
             raise ValueError("Playback duration must be finite and positive")
+        if not math.isfinite(self.speed) or self.speed <= 0:
+            raise ValueError("Playback speed must be finite and positive")
 
     def fork(self) -> Player[M]:
+        """Take a reusable checkpoint of both sides of playback."""
         snapshot = Player(
-            self.runtime.fork(), self.duration, self.loop, self.seconds, self.paused
+            self.runtime.fork(),
+            self.duration,
+            self.loop,
+            self.seconds,
+            self.paused,
+            self.speed,
         )
         if self._head is not None:
             snapshot._head = self._head.fork()
         return snapshot
 
     def restart(self) -> None:
+        """Return to the scene initial state and clear the loop head."""
         self.runtime.reset()
         self.seconds = 0
         self._head = None
 
     def set_loop(self, seam: LoopSeam | None) -> None:
+        """Enable or disable repeat while keeping an in-range playhead."""
         self.loop = seam
         self._head = None
         if seam is not None and self.seconds >= self.duration:
             self.restart()
 
     def _next_cycle(self) -> Runtime[M]:
+        """Reuse or build the fresh model needed for the incoming cycle."""
         head = self._head
         if (
             head is None
@@ -59,7 +72,7 @@ class Player[M]:
             raise ValueError("Elapsed time must be finite and nonnegative")
         if self.paused:
             return False
-        seconds = self.seconds + elapsed
+        seconds = self.seconds + elapsed * self.speed
         wrapped = self.loop is not None and seconds >= self.duration
         if wrapped and self.loop is not None:
             overlap = self.loop.overlap(self.duration)
@@ -74,6 +87,7 @@ class Player[M]:
         return wrapped
 
     def sample(self) -> Sample:
+        """Render the current model and, inside the overlap, the next cycle."""
         main = self.runtime.frame()
         if self.loop is None:
             return main

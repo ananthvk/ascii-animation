@@ -112,6 +112,13 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 11: Scene settings, viewer controls, and headless operation
 
-- [ ] Resolve scene defaults, custom options and easing alongside CLI and environment settings.
-- [ ] Add HUD visibility, fullscreen, speed controls, and a noninteractive guard.
-- [ ] Document API definitions, update the guide and plan, and verify viewer and headless paths.
+- [x] Resolve scene defaults, custom options and easing alongside CLI and environment settings.
+- [x] Add HUD visibility, fullscreen, speed controls, and a noninteractive guard.
+- [x] Document API definitions, update the guide and plan, and verify viewer and headless paths.
+
+### Verification
+
+- Compared the same Embers time at 720p on an 80 × 30 grid and 1080p on a 160 × 60 grid. The lantern, title, and particles keep their design framing.
+- Exercised grid resizing, speed steps, HUD hiding, and fullscreen entry and exit in the pygame viewer. Verified that recording speed changes keep the output sample cadence.
+- Checked scene-default, environment, and CLI precedence. Exported headlessly at 24 FPS with a named scene easing and replayed typed input in inspection.
+- Verified concise docstrings on every class and function in source, scenes and tests. All 30 tests, type, format, lint, and spelling checks passed.

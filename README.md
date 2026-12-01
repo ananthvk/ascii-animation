@@ -34,12 +34,16 @@ looping playback. **Clip loop** independently applies the seam to exported
 clips and recordings. **Ease** cycles through sine, linear, smoothstep, and
 cut. **AA** toggles subcell smoothing for scenes that use it. Use **Space**
 to play or pause, **Home** to restart, and **Left/Right** to switch scenes.
-Press **?** for controls or **Esc** to close help or quit.
+Press **?** for controls or **Esc** to close help or quit. **H** hides or restores
+the engine HUD. **F11** toggles fullscreen. **+ / −** adjust playback speed by
+0.25× per press by default. The HUD shows the current speed and cell grid.
 
 Use **Grid - / Grid +** or **[ / ]** to change the number of ASCII cells.
 For exact grid dimensions, use `--cols` and `--rows`. Use `--width` and
 `--height` for the initial art viewport and resize the window during playback.
-The cell grid can exceed both preview and export pixel dimensions. Tiny
+The bundled scenes keep their framing as the grid changes. A denser grid
+adds samples inside the same design area. The cell grid can exceed both
+preview and export pixel dimensions. Tiny
 glyphs then appear as colored cells unless you change `--glyph-min-px`.
 
 In Embers, left click scatters sparks, holding the left button feeds the
@@ -73,15 +77,27 @@ full duration, for example when a scene is already periodic.
 
 ## Configuration
 
-Explicit CLI values win over environment variables, which win over built-in
-defaults. A Python scene can override its glyph ramp.
+Explicit CLI values win over environment variables, followed by the scene's
+defaults and then the engine defaults. At startup a scene can set defaults for
+grid size, font, playback, encoding, and the other engine settings. Use
+`--scene-option KEY=VALUE` for options specific to a scene.
+
+```sh
+NON_INTERACTIVE=1 uv run ascii-animation --scene-option period=6 --speed 1.25 \
+  export sine_wave --fps 60 --duration 3 --loop --loop-ease quintic --output scope.mp4
+uv run ascii-animation --no-hud --fullscreen view embers
+```
+
+`NON_INTERACTIVE=1` and `--non-interactive` block `view` before pygame opens a
+window. `list`, `inspect`, and `export` still work, including with scripted
+pointer or keyboard input via `--events`.
 
 | Scope | Environment variables |
 | --- | --- |
-| Shared settings | `ASCII_SCENES`, `ASCII_WIDTH`, `ASCII_HEIGHT`, `ASCII_COLS`, `ASCII_ROWS`, `ASCII_FPS`, `ASCII_PREVIEW_FPS`, `ASCII_TICK_RATE`, `ASCII_AA_SAMPLES`, `ASCII_GRID_STEP`, `ASCII_GLYPH_MIN_PX`, `ASCII_CRF`, `ASCII_PRESET`, `ASCII_SEED`, `ASCII_RAMP`, `ASCII_FONT`, `ASCII_COLOR`, `ASCII_DITHER`, `ASCII_LOG_FORMAT` |
+| Shared settings | `ASCII_SCENES`, `ASCII_WIDTH`, `ASCII_HEIGHT`, `ASCII_COLS`, `ASCII_ROWS`, `ASCII_FPS`, `ASCII_PREVIEW_FPS`, `ASCII_TICK_RATE`, `ASCII_AA_SAMPLES`, `ASCII_GRID_STEP`, `ASCII_GLYPH_MIN_PX`, `ASCII_CRF`, `ASCII_PRESET`, `ASCII_SEED`, `ASCII_RAMP`, `ASCII_FONT`, `ASCII_COLOR`, `ASCII_DITHER`, `ASCII_LOG_FORMAT`, `ASCII_SPEED`, `ASCII_SPEED_STEP`, `ASCII_HUD`, `ASCII_FULLSCREEN`, `NON_INTERACTIVE`, `ASCII_SCENE_OPTIONS` |
 | Scene selection | `ASCII_SCENE` |
-| Inspect | `ASCII_AT`, `ASCII_FRAME`, `ASCII_PNG`, `ASCII_TEXT` |
-| Export | `ASCII_DURATION`, `ASCII_OUTPUT`, `ASCII_FFMPEG`, `ASCII_OVERWRITE`, `ASCII_LOOP`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |
+| Inspect | `ASCII_AT`, `ASCII_FRAME`, `ASCII_PNG`, `ASCII_TEXT`, `ASCII_EVENTS` |
+| Export | `ASCII_DURATION`, `ASCII_OUTPUT`, `ASCII_EVENTS`, `ASCII_FFMPEG`, `ASCII_OVERWRITE`, `ASCII_LOOP`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |
 | View | `ASCII_DURATION`, `ASCII_EXPORT_DIR`, `ASCII_EXPORT_WIDTH`, `ASCII_EXPORT_HEIGHT`, `ASCII_FFMPEG`, `ASCII_LOOP`, `ASCII_LOOP_EXPORT`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |
 
 For grayscale, use `--monochrome`. Logs go to stderr as JSON. Set
@@ -101,13 +117,16 @@ that returns a `Scene` subclass. Run it by filename stem. Use `--scenes` or
   to gate input during an intro or for the whole scene.
 - `view(model, ctx)` returns layers in back-to-front order. Allocate layer
   frames with `ctx.frame()` and draw with `Ink` and the primitives in
-  `ascii_animation.graphics`. Coordinates start at the top left, in cells.
+  `ascii_animation.graphics`. Use `ctx.layout()` to map design positions and
+  sizes onto the current cell grid. `styled_text` adds sized glyphs, bold text,
+  alignment, padding, colors, and borders.
   For density mapped glyphs, call `ctx.shade(brightness)` with a value from
   zero to one and optionally set `Scene.ramp`.
 - Write directly into the cell arrays or use `ctx.paint` for a sampled math
   field with optional dithering.
 - Apply effects with `Layer(frame, effects=(Glow(),))`. Effects run in order
-  before a layer is composited. Use `Particle` and `draw_particles` for
+  before a layer is composited. Use `channels="foreground"`, `"background"`,
+  or `"both"` to select the affected planes. Use `Particle` and `draw_particles` for
   time-based motion and fading. See `scenes/embers.py` for both examples.
 
 Each layer cell contains a character, foreground and background RGB, and two

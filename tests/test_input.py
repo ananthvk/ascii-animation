@@ -3,6 +3,7 @@ from ascii_animation.pointer import HOLD_SECONDS, PointerInput
 
 
 def test_quick_right_click_produces_release_and_click() -> None:
+    """Quick right click produces release and click."""
     pointer = PointerInput()
     button = PointerButton.RIGHT
     pos = 5, 7, True
@@ -13,6 +14,7 @@ def test_quick_right_click_produces_release_and_click() -> None:
 
 
 def test_hold_releases_outside_without_click() -> None:
+    """Hold releases outside without click."""
     pointer = PointerInput()
     pointer.press(PointerButton.LEFT, 0, (0, 0, True))
     assert [event.kind for event in pointer.holds(HOLD_SECONDS)] == ["hold"]
@@ -23,6 +25,7 @@ def test_hold_releases_outside_without_click() -> None:
 
 
 def test_drag_starts_hold_and_focus_loss_cancels_it() -> None:
+    """Drag starts hold and focus loss cancels it."""
     pointer = PointerInput()
     pointer.press(PointerButton.LEFT, 0, (1, 1, True))
     assert [event.kind for event in pointer.motion((3, 5, True), 0.1)] == [

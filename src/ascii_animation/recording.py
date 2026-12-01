@@ -13,6 +13,8 @@ BYTES_PER_MIB = 1024**2
 
 
 class CaptureState(Enum):
+    """Describe whether a recorder is idle, active, paused, or stopped."""
+
     IDLE = auto()
     RECORDING = auto()
     PAUSED = auto()
@@ -20,7 +22,10 @@ class CaptureState(Enum):
 
 
 class Recording:
+    """Capture presented frames on a constant-rate timeline."""
+
     def __init__(self, fps: int) -> None:
+        """Start an empty buffer at the requested capture FPS."""
         if fps <= 0:
             raise ValueError("Recording FPS must be positive")
         self.fps = fps
@@ -31,6 +36,7 @@ class Recording:
         self.bytes = 0
 
     def start(self) -> None:
+        """Clear old frames and begin a fresh capture."""
         self.frames.clear()
         self._held = None
         self._seconds = 0
@@ -38,18 +44,21 @@ class Recording:
         self.state = CaptureState.RECORDING
 
     def pause_resume(self) -> None:
+        """Pause or resume the presented-frame clock."""
         if self.state is CaptureState.RECORDING:
             self.state = CaptureState.PAUSED
         elif self.state is CaptureState.PAUSED:
             self.state = CaptureState.RECORDING
 
     def stop(self) -> None:
+        """Stop capture while keeping frames available for export."""
         if self.active:
             self.state = CaptureState.STOPPED
             self._held = None
 
     @property
     def active(self) -> bool:
+        """Check whether a capture can still be resumed or stopped."""
         return self.state in (CaptureState.RECORDING, CaptureState.PAUSED)
 
     def sample(self, frame: Frame, elapsed: float) -> None:
@@ -71,6 +80,7 @@ class Recording:
         self._held = frame
 
     def _append(self, frame: Frame, copies: int) -> None:
+        """Fill presentation slots while sharing repeated frame objects."""
         if copies > 0:
             if frame is not self.frames[-1]:
                 self.bytes += frame.nbytes
@@ -79,6 +89,8 @@ class Recording:
 
 @dataclass(frozen=True)
 class _Checkpoint[M]:
+    """Pair an immutable playback checkpoint with its capture timestamp."""
+
     seconds: float
     player: Player[M]
 
@@ -87,6 +99,7 @@ class ReplayRecording[M]:
     """Journal scene states at input and transport changes, then redraw offline."""
 
     def __init__(self, fps: int) -> None:
+        """Start with an empty journal and a fixed replay FPS."""
         if fps <= 0:
             raise ValueError("Recording FPS must be positive")
         self.fps = fps
@@ -96,25 +109,30 @@ class ReplayRecording[M]:
 
     @property
     def available(self) -> bool:
+        """Check whether the journal has a starting checkpoint."""
         return bool(self._checkpoints)
 
     @property
     def active(self) -> bool:
+        """Check whether capture is running or paused."""
         return self.state in (CaptureState.RECORDING, CaptureState.PAUSED)
 
     @property
     def frame_count(self) -> int:
+        """Count output samples before any loop overlap is applied."""
         return (
             max(1, math.ceil(self.seconds * self.fps - 1e-9)) if self.available else 0
         )
 
     def start(self, player: Player[M]) -> None:
+        """Reset the journal and capture the starting state."""
         self._checkpoints.clear()
         self.seconds = 0
         self.state = CaptureState.RECORDING
         self.checkpoint(player)
 
     def pause_resume(self, player: Player[M]) -> None:
+        """Exclude paused capture time and resume from the live state."""
         if self.state is CaptureState.RECORDING:
             self.state = CaptureState.PAUSED
         elif self.state is CaptureState.PAUSED:
@@ -122,14 +140,17 @@ class ReplayRecording[M]:
             self.checkpoint(player)
 
     def stop(self) -> None:
+        """Freeze capture time and retain the journal for replay."""
         if self.active:
             self.state = CaptureState.STOPPED
 
     def elapse(self, elapsed: float) -> None:
+        """Accumulate wall time only during active capture."""
         if self.state is CaptureState.RECORDING:
             self.seconds += elapsed
 
     def checkpoint(self, player: Player[M]) -> None:
+        """Snapshot a changed model or transport at the current clip time."""
         if self.state is not CaptureState.RECORDING:
             return
         snapshot = _Checkpoint(self.seconds, player.fork())
@@ -139,6 +160,7 @@ class ReplayRecording[M]:
             self._checkpoints.append(snapshot)
 
     def frames(self) -> Iterator[Sample]:
+        """Regenerate samples from the journal at exact output timestamps."""
         checkpoints = iter(self._checkpoints)
         first = next(checkpoints, None)
         if first is None:

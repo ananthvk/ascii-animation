@@ -64,12 +64,14 @@ class GlyphCycle:
     loop: bool = True
 
     def __post_init__(self) -> None:
+        """Validate the sequence and positive time per glyph."""
         if not self.glyphs or not self.glyphs.isprintable():
             raise ValueError("A glyph cycle needs printable characters")
         if not math.isfinite(self.seconds_per_glyph) or self.seconds_per_glyph <= 0:
             raise ValueError("Seconds per glyph must be finite and positive")
 
     def at(self, age: float) -> str:
+        """Select the character for a cell age or scene time."""
         if not math.isfinite(age):
             raise ValueError("Glyph age must be finite")
         step = math.floor(

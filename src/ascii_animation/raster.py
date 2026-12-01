@@ -21,6 +21,8 @@ LUMA = (0.2126, 0.7152, 0.0722)
 
 
 class Rasterizer:
+    """Convert logical character frames to pixel surfaces using glyph caches."""
+
     def __init__(
         self,
         width: int,
@@ -32,6 +34,7 @@ class Rasterizer:
         color: bool = True,
         glyph_min_px: int = DEFAULT_GLYPH_MIN_PX,
     ) -> None:
+        """Fit uniform logical cells into the physical output dimensions."""
         if min(width, height, cols, rows) < 1:
             raise ValueError("Pixel and grid dimensions must be positive")
         pygame.font.init()
@@ -52,6 +55,7 @@ class Rasterizer:
         self._glyph = lru_cache(maxsize=GLYPH_CACHE_SIZE)(self._make_glyph)
 
     def with_grid(self, cols: int, rows: int) -> Rasterizer:
+        """Reuse the pixel settings at a different logical cell resolution."""
         if (cols, rows) == self.grid:
             return self
         return Rasterizer(
@@ -64,6 +68,7 @@ class Rasterizer:
         )
 
     def with_size(self, width: int, height: int) -> Rasterizer:
+        """Reuse the grid and font settings at a different pixel size."""
         if (width, height) == self.size:
             return self
         return Rasterizer(
@@ -76,6 +81,7 @@ class Rasterizer:
         )
 
     def cell_at(self, x: int, y: int) -> tuple[int, int, bool]:
+        """Map physical pixels to a logical cell and canvas hit flag."""
         nx = x * self.native_size[0] // self.size[0]
         ny = y * self.native_size[1] // self.size[1]
         col = (nx - self.content.x) // self.cell_w
@@ -117,6 +123,7 @@ class Rasterizer:
         return rendered
 
     def __call__(self, frame: Frame) -> pygame.Surface:
+        """Rasterize foreground glyphs over the painted cell backgrounds."""
         if (frame.cols, frame.rows) != self.grid:
             raise ValueError("Rasterizer grid differs from frame")
         surface = pygame.Surface(self.native_size)
@@ -155,6 +162,7 @@ class Rasterizer:
         return surface
 
     def save_png(self, frame: Frame, path: Path) -> None:
+        """Write the rendered frame to a PNG path."""
         pygame.image.save(self(frame), path)
 
 

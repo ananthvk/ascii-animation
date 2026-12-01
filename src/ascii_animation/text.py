@@ -1,6 +1,6 @@
 """Terminal-style text boxes with sized glyphs and a cell-based layout."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from .frame import Frame, GlyphSize, Ink
@@ -52,7 +52,10 @@ def styled_text(
                 frame.bg[run] = style.ink.bg
                 frame.ba[run] = style.ink.bg_alpha
     if style.border is not None:
-        rectangle(frame, (x, y), (x + box_width - 1, y + box_height - 1), style.border)
+        border = style.border
+        if not border.bg_alpha:
+            border = replace(border, bg=style.ink.bg, bg_alpha=style.ink.bg_alpha)
+        rectangle(frame, (x, y), (x + box_width - 1, y + box_height - 1), border)
     for row, line in enumerate(lines):
         spare = box_width - 2 * inset - len(line) * glyph.cols
         offset = {"left": 0, "center": spare // 2, "right": spare}[style.align]

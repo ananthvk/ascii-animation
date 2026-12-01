@@ -10,6 +10,7 @@ from .runtime import Scene
 
 
 def discover(directory: Path) -> dict[str, Path]:
+    """Index public Python scene files by their filename stems."""
     return {
         path.stem: path
         for path in sorted(directory.glob("*.py"))
@@ -18,6 +19,7 @@ def discover(directory: Path) -> dict[str, Path]:
 
 
 def load_scene(path: Path) -> Scene[object]:
+    """Load a trusted scene factory without installing it as a package."""
     name = f"_ascii_scene_{uuid4().hex}"
     spec = spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
