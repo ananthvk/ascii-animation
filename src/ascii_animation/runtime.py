@@ -20,6 +20,8 @@ class Context:
     seed: int = 0
     ramp: str = DEFAULT_RAMP
     dither: bool = False
+    aa_samples: int = 4
+    tick_rate: int = TICKS_PER_SECOND
 
     def frame(self) -> Frame:
         return Frame(self.cols, self.rows)
@@ -70,10 +72,11 @@ class ViewportResized(SceneEvent):
 @dataclass(frozen=True)
 class Tick(SceneEvent):
     number: int
+    rate: int = TICKS_PER_SECOND
 
     @property
     def seconds(self) -> float:
-        return self.number / TICKS_PER_SECOND
+        return self.number / self.rate
 
 
 class PointerButton(IntEnum):
@@ -179,12 +182,12 @@ class Runtime[M]:
     def advance(self, seconds: float) -> None:
         if not math.isfinite(seconds) or seconds < 0:
             raise ValueError("Time must be finite and nonnegative")
-        target = int(seconds * TICKS_PER_SECOND + 1e-9)
+        target = int(seconds * self.ctx.tick_rate + 1e-9)
         if target < self.tick:
             self.reset()
         while self.tick < target:
             self.tick += 1
-            self.send(Tick(self.tick))
+            self.send(Tick(self.tick, self.ctx.tick_rate))
 
     def frame(self) -> Frame:
         return compose(

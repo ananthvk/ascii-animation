@@ -13,6 +13,8 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 import pygame  # noqa: E402
 
 GLYPH_CACHE_SIZE = 2048
+MIN_FONT_RASTER_PX = 12
+MIN_GLYPH_CELL_PX = 3
 LUMA = (0.2126, 0.7152, 0.0722)
 
 
@@ -27,18 +29,22 @@ class Rasterizer:
         font: str = "monospace",
         color: bool = True,
     ) -> None:
-        if width < cols or height < rows or min(cols, rows) < 1:
-            raise ValueError("Each grid cell needs at least one pixel")
+        if min(width, height, cols, rows) < 1:
+            raise ValueError("Pixel and grid dimensions must be positive")
         pygame.font.init()
         self.size = width, height
         self.grid = cols, rows
         self.color = color
         self.font_name = font
-        self.cell_w, self.cell_h = width // cols, height // rows
+        # Dense grids are rasterized before downscaling. The preview pixel
+        # count should never constrain the scene's logical resolution.
+        self.native_size = max(width, cols), max(height, rows)
+        self.cell_w = self.native_size[0] // cols
+        self.cell_h = self.native_size[1] // rows
         self.content = pygame.Rect(0, 0, cols * self.cell_w, rows * self.cell_h)
         # Keep a uniform integer cell size so glyphs and pointer hits align.
-        self.content.center = width // 2, height // 2
-        self.font = pygame.font.SysFont(font, self.cell_h)
+        self.content.center = self.native_size[0] // 2, self.native_size[1] // 2
+        self.font = pygame.font.SysFont(font, max(self.cell_h, MIN_FONT_RASTER_PX))
         self._glyph = lru_cache(maxsize=GLYPH_CACHE_SIZE)(self._make_glyph)
 
     def with_grid(self, cols: int, rows: int) -> Rasterizer:
@@ -53,7 +59,21 @@ class Rasterizer:
             width, height, *self.grid, font=self.font_name, color=self.color
         )
 
+    def cell_at(self, x: int, y: int) -> tuple[int, int, bool]:
+        nx = x * self.native_size[0] // self.size[0]
+        ny = y * self.native_size[1] // self.size[1]
+        col = (nx - self.content.x) // self.cell_w
+        row = (ny - self.content.y) // self.cell_h
+        return col, row, self.content.collidepoint(nx, ny)
+
     def _make_glyph(self, glyph: str, color: RGB, alpha: int) -> pygame.Surface:
+        if min(self.cell_w, self.cell_h) < MIN_GLYPH_CELL_PX:
+            # The glyph strokes are smaller than a pixel here. Preserve the
+            # painted cell as color so a dense preview remains legible.
+            rendered = pygame.Surface((self.cell_w, self.cell_h))
+            rendered.fill(color)
+            rendered.set_alpha(alpha)
+            return rendered
         rendered = self.font.render(glyph, True, color)
         if rendered.get_width() > self.cell_w or rendered.get_height() > self.cell_h:
             rendered = pygame.transform.smoothscale(
@@ -69,7 +89,7 @@ class Rasterizer:
     def __call__(self, frame: Frame) -> pygame.Surface:
         if (frame.cols, frame.rows) != self.grid:
             raise ValueError("Rasterizer grid differs from frame")
-        surface = pygame.Surface(self.size)
+        surface = pygame.Surface(self.native_size)
         bg = np.rint(frame.bg * frame.ba[:, None]).astype(np.uint8)
         fg = frame.fg
         if not self.color:
@@ -96,6 +116,8 @@ class Rasterizer:
             )
             batch.append((glyph, target))
         surface.blits(batch, doreturn=False)
+        if self.native_size != self.size:
+            return pygame.transform.smoothscale(surface, self.size)
         return surface
 
     def save_png(self, frame: Frame, path: Path) -> None:

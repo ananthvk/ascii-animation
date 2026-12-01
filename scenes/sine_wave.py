@@ -18,7 +18,7 @@ from ascii_animation import (
     Tick,
     Transition,
 )
-from ascii_animation.graphics import curve, label, line, rectangle
+from ascii_animation.graphics import curve, label, line, rectangle, smooth_graph
 
 REVEAL_SECONDS = 1.35
 PERIOD_SECONDS = 4
@@ -113,29 +113,51 @@ class SineWave(Scene[Model]):
                 middle + scale * amplitude * sin(tau * CYCLES * t - phase + offset),
             )
 
-        curve(
-            trace,
-            lambda t: path(t, tau / 8, 0.75),
-            Ink(ctx.shade(0.33), VIOLET, fg_alpha=0.62),
-            end=reveal,
-            samples=ctx.cols * 2,
-        )
-        curve(
-            trace,
-            path,
-            Ink("*", CYAN),
-            end=reveal,
-            samples=ctx.cols * 2,
-            directional=True,
-        )
         tip_x, tip_y = path(reveal)
-        trace.put(round(tip_x), round(tip_y), Ink("@", CREAM))
+        if ctx.aa_samples:
+            ghost = ctx.frame()
+            start = left + 1
+            span = right - left - 2
+            smooth_graph(
+                ghost,
+                lambda x: path((x - start) / span, tau / 8, 0.75)[1],
+                start - 0.5,
+                tip_x,
+                Ink(".", VIOLET, fg_alpha=0.6),
+                samples=ctx.aa_samples,
+            )
+            smooth_graph(
+                trace,
+                lambda x: path((x - start) / span)[1],
+                start - 0.5,
+                tip_x,
+                Ink("+", CYAN),
+                samples=ctx.aa_samples,
+            )
+        else:
+            ghost = ctx.frame()
+            curve(
+                ghost,
+                lambda t: path(t, tau / 8, 0.75),
+                Ink(ctx.shade(0.33), VIOLET, fg_alpha=0.62),
+                end=reveal,
+                samples=ctx.cols * 2,
+            )
+            curve(
+                trace,
+                path,
+                Ink("*", CYAN),
+                end=reveal,
+                samples=ctx.cols * 2,
+                directional=True,
+            )
+            trace.put(round(tip_x), round(tip_y), Ink("@", CREAM))
         if model.marker is not None and left < model.marker < right:
             x = model.marker
             line(trace, (x, top + 1), (x, bottom - 1), Ink("|", CREAM, fg_alpha=0.3))
             _, y = path((x - left - 1) / (right - left - 2))
             trace.put(x, round(y), Ink("o", CREAM))
-        return Layer(background), Layer(base), Layer(trace)
+        return Layer(background), Layer(base), Layer(ghost), Layer(trace)
 
 
 def create_scene() -> SineWave:

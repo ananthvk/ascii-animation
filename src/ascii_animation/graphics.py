@@ -2,6 +2,7 @@
 
 import math
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from .frame import Frame, Ink
 
@@ -153,3 +154,40 @@ def label(frame: Frame, x: int, y: int, text: str, ink: Ink) -> None:
     for offset, glyph in enumerate(text):
         if glyph != " ":
             frame.put(x + offset, y, ink, glyph)
+
+
+def smooth_graph(
+    frame: Frame,
+    y_at: Callable[[float], float],
+    start: float,
+    end: float,
+    ink: Ink,
+    *,
+    samples: int = 4,
+) -> None:
+    """Plot y(x) using fractional coverage and one unchanged glyph per cell."""
+    if samples < 1:
+        raise ValueError("Smooth graph needs at least one sample per cell")
+    if end < start:
+        raise ValueError("Graph end precedes its start")
+    first = max(0, math.floor(start + 0.5))
+    last = min(frame.cols - 1, math.floor(end + 0.5))
+    for x in range(first, last + 1):
+        left, right = max(start, x - 0.5), min(end, x + 0.5)
+        width = right - left
+        if width <= 0:
+            continue
+        weights: dict[int, float] = {}
+        for sample in range(samples):
+            y = y_at(left + (sample + 0.5) * width / samples)
+            row = math.floor(y)
+            fraction = y - row
+            weights[row] = weights.get(row, 0) + 1 - fraction
+            weights[row + 1] = weights.get(row + 1, 0) + fraction
+        for row, weight in weights.items():
+            if weight > 0 and 0 <= row < frame.rows:
+                frame.put(
+                    x,
+                    row,
+                    replace(ink, fg_alpha=ink.fg_alpha * weight * width / samples),
+                )

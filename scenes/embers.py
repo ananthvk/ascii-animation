@@ -32,7 +32,7 @@ GOLD = (255, 213, 125)
 EMBER = (250, 148, 80)
 COOL = (124, 133, 171)
 PALE = (232, 226, 205)
-EMIT_EVERY_TICKS = 9
+EMISSION_SECONDS = 0.15
 SPARKS_PER_BURST = 12
 LIFT = (0.0, -2.0)
 FLAME = GlyphCycle("#@*+*@", 0.11)
@@ -88,7 +88,9 @@ class Embers(Scene[Model]):
             case Tick():
                 sparks = tuple(p for p in model.sparks if p.alive(msg.seconds))
                 model = replace(model, time=msg.seconds, sparks=sparks)
-                if msg.number % EMIT_EVERY_TICKS == 0:
+                if int(msg.seconds / EMISSION_SECONDS + 1e-9) > int(
+                    (msg.number - 1) / msg.rate / EMISSION_SECONDS + 1e-9
+                ):
                     model = burst(model, model.source, count=2)
                     if model.holding and model.hover is not None:
                         model = burst(model, model.hover, count=3)

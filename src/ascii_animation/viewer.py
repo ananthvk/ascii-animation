@@ -20,9 +20,6 @@ from .video import encode, timed_frames
 
 MIN_VIEWER_WIDTH = 816
 MIN_VIEWER_HEIGHT = 320
-MIN_CELL_WIDTH = 4
-MIN_CELL_HEIGHT = 6
-GRID_STEP = 1.15
 UNIT = 8
 TOOLBAR_HEIGHT = 16 * UNIT
 CONTROL_HEIGHT = 4 * UNIT
@@ -125,21 +122,12 @@ class Viewer:
     def _grid_target(self, finer: bool) -> tuple[int, int]:
         if not finer:
             return (
-                max(1, min(self.cols - 1, round(self.cols / GRID_STEP))),
-                max(1, min(self.rows - 1, round(self.rows / GRID_STEP))),
+                max(1, min(self.cols - 1, round(self.cols / self.settings.grid_step))),
+                max(1, min(self.rows - 1, round(self.rows / self.settings.grid_step))),
             )
-        width, height = self.canvas_size
-        # A frame can be recorded before or after resizing; both grids must
-        # still fit the chosen export dimensions.
-        max_cols = min(
-            max(self.cols, width // MIN_CELL_WIDTH), self.playback.export_width
-        )
-        max_rows = min(
-            max(self.rows, height // MIN_CELL_HEIGHT), self.playback.export_height
-        )
         return (
-            min(max_cols, max(self.cols + 1, round(self.cols * GRID_STEP))),
-            min(max_rows, max(self.rows + 1, round(self.rows * GRID_STEP))),
+            max(self.cols + 1, round(self.cols * self.settings.grid_step)),
+            max(self.rows + 1, round(self.rows * self.settings.grid_step)),
         )
 
     def _resize_grid(self, cols: int, rows: int) -> None:
@@ -157,7 +145,6 @@ class Viewer:
         self._cancel_input()
         size = width, height - TOOLBAR_HEIGHT
         self.canvas_size = size
-        self._resize_grid(min(self.cols, size[0]), min(self.rows, size[1]))
         self.raster = self.raster.with_size(*size)
         self.runtime.set_viewport(*size)
 
@@ -363,12 +350,7 @@ class Viewer:
     def _cell(self, pos: tuple[int, int]) -> Position:
         x, y = pos
         x -= self.canvas_x
-        grid = self.raster.content
-        return (
-            (x - grid.x) // self.raster.cell_w,
-            (y - grid.y) // self.raster.cell_h,
-            grid.collidepoint(x, y),
-        )
+        return self.raster.cell_at(x, y)
 
     def _cancel_input(self) -> None:
         for message in self.pointer.cancel(monotonic()):
@@ -494,7 +476,7 @@ class Viewer:
                 self.recording.sample(frame, elapsed)
                 self.draw(screen, frame)
                 pygame.display.flip()
-                elapsed = clock.tick(self.settings.fps) / MILLISECONDS
+                elapsed = clock.tick(self.settings.preview_fps) / MILLISECONDS
                 # Eliminate the time spent in a synchronous encoder from playback.
                 if self._exported:
                     elapsed = 0

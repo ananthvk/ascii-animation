@@ -10,12 +10,15 @@ from pydantic import ValidationError
 
 from .discovery import discover, load_scene
 from .frame import DEFAULT_RAMP
-from .runtime import Runtime
+from .runtime import TICKS_PER_SECOND, Runtime
 from .settings import (
+    DEFAULT_AA_SAMPLES,
     DEFAULT_COLS,
     DEFAULT_DURATION,
     DEFAULT_FPS,
+    DEFAULT_GRID_STEP,
     DEFAULT_HEIGHT,
+    DEFAULT_PREVIEW_FPS,
     DEFAULT_ROWS,
     DEFAULT_WIDTH,
     Settings,
@@ -37,6 +40,22 @@ def configure(
     cols: Annotated[int, typer.Option(envvar="ASCII_COLS")] = DEFAULT_COLS,
     rows: Annotated[int, typer.Option(envvar="ASCII_ROWS")] = DEFAULT_ROWS,
     fps: Annotated[int, typer.Option(envvar="ASCII_FPS")] = DEFAULT_FPS,
+    preview_fps: Annotated[
+        int, typer.Option(envvar="ASCII_PREVIEW_FPS")
+    ] = DEFAULT_PREVIEW_FPS,
+    tick_rate: Annotated[
+        int, typer.Option(envvar="ASCII_TICK_RATE")
+    ] = TICKS_PER_SECOND,
+    aa_samples: Annotated[
+        int,
+        typer.Option(
+            envvar="ASCII_AA_SAMPLES",
+            help="Subcell samples. Set to zero for classic strokes.",
+        ),
+    ] = DEFAULT_AA_SAMPLES,
+    grid_step: Annotated[
+        float, typer.Option(envvar="ASCII_GRID_STEP")
+    ] = DEFAULT_GRID_STEP,
     seed: Annotated[int, typer.Option(envvar="ASCII_SEED")] = 0,
     ramp: Annotated[str, typer.Option(envvar="ASCII_RAMP")] = DEFAULT_RAMP,
     font: Annotated[str, typer.Option(envvar="ASCII_FONT")] = "monospace",
@@ -58,6 +77,10 @@ def configure(
             cols=cols,
             rows=rows,
             fps=fps,
+            preview_fps=preview_fps,
+            tick_rate=tick_rate,
+            aa_samples=aa_samples,
+            grid_step=grid_step,
             seed=seed,
             ramp=ramp,
             font=font,

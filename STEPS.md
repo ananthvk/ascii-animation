@@ -84,3 +84,14 @@ This checklist is the continuation point for implementation. Update it as work l
 - FFprobe confirmed fixed 960 × 540 output for a recording captured across two grids, and 120 frames at 30 FPS for the dithered clip.
 - Reviewed help and density screenshots and compared dithered and plain text and PNG renders. The documented scope distinguishes cell rendering from 3D projection, lighting, and asset preparation.
 - The aggregate format, lint, type, spelling, and test checks passed with 17 focused tests.
+
+## Milestone 8: Smooth and high density rendering
+
+- [x] Replace quantized sine strokes with optional subcell coverage. Separate simulation, preview, and export rates.
+- [x] Remove grid caps imposed by preview and export pixel sizes. Verify scaled preview and pointer mapping.
+
+## Milestone 9: Looping and fixed rate recording
+
+- [ ] Add continuous and looping playback with configurable overlap and easing. Apply the same seam to fresh clips and recordings.
+- [ ] Replay recorded scene state and input at exact export timestamps. Exercise slow preview, resize, pause, and playback transitions.
+- [ ] Document settings and public classes and types. Inspect the new output and run focused checks.

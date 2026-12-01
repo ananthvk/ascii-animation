@@ -1,5 +1,7 @@
+import numpy as np
+
 from ascii_animation import Frame, Ink
-from ascii_animation.graphics import bezier, polygon
+from ascii_animation.graphics import bezier, polygon, smooth_graph
 
 
 def test_bezier_partial_curve_reaches_expected_midpoint() -> None:
@@ -17,3 +19,10 @@ def test_polygon_fill_leaves_outside_empty() -> None:
     rows = frame.text().splitlines()
     assert rows[2][3] == "*"
     assert rows[5][1] == " "
+
+
+def test_smooth_graph_splits_coverage_between_adjacent_rows() -> None:
+    frame = Frame(3, 3)
+    smooth_graph(frame, lambda x: 0.25, -0.5, 2.5, Ink("-"))
+    assert np.allclose(frame.fa.reshape(3, 3)[:, 1], [0.75, 0.25, 0])
+    assert frame.text().splitlines() == ["---", "---", "   "]
