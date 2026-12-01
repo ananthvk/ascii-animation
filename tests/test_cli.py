@@ -53,3 +53,48 @@ def test_noninteractive_guard_precedes_scene_loading() -> None:
     result = CliRunner().invoke(app, ["view", "missing"], env={"NON_INTERACTIVE": "1"})
     assert result.exit_code == 2
     assert "Viewer disabled" in result.output
+
+
+def test_headless_asciify_writes_png_alpha_text_and_ansi(tmp_path: Path) -> None:
+    """Use all three CLI outputs while preserving invisible source cells in PNG."""
+    from PIL import Image
+
+    source = tmp_path / "input.png"
+    image = Image.new("RGBA", (2, 1), (255, 127, 8, 128))
+    image.putpixel((1, 0), (255, 255, 255, 0))
+    image.save(source)
+    png, text, ansi = (tmp_path / name for name in ("out.png", "out.txt", "out.ansi"))
+    args = [
+        "asciify",
+        str(source),
+        "--cols",
+        "2",
+        "--rows",
+        "1",
+        "--fit",
+        "stretch",
+        "--glyphs",
+        "X",
+        "--color-mode",
+        "background",
+        "--foreground-opacity",
+        "0",
+        "--pixel-width",
+        "32",
+        "--pixel-height",
+        "16",
+        "--png",
+        str(png),
+        "--text",
+        str(text),
+        "--ansi",
+        str(ansi),
+    ]
+    result = CliRunner().invoke(app, args, env={"NON_INTERACTIVE": "1"})
+    assert result.exit_code == 0, result.output
+    assert text.read_text() == "X \n"
+    assert "\x1b[39;48;2;128;64;4m " in ansi.read_text()
+    with Image.open(png) as decoded:
+        assert decoded.size == (32, 16)
+        assert decoded.getpixel((1, 1)) == (255, 127, 8, 128)
+        assert decoded.getpixel((31, 1)) == (0, 0, 0, 0)

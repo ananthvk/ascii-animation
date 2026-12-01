@@ -1,4 +1,5 @@
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -126,3 +127,12 @@ class Settings(BaseModel):
             color=self.color,
             glyph_min_px=self.glyph_min_px,
         )
+
+
+@dataclass(frozen=True)
+class CliSettings:
+    """Store global option values and which ones came from the caller."""
+
+    settings: Settings
+    explicit: frozenset[str]
+    scene_options: Mapping[str, str]

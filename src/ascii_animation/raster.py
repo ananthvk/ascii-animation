@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .colors import BLACK, ColorInput, as_color
 from .frame import DEFAULT_GLYPH_SIZE, RGB, Frame, GlyphSize
 from .looping import Sample
 
@@ -124,17 +125,45 @@ class Rasterizer:
 
     def __call__(self, frame: Frame) -> pygame.Surface:
         """Rasterize foreground glyphs over the painted cell backgrounds."""
+        return self.render(frame)
+
+    def render(
+        self,
+        frame: Frame,
+        *,
+        transparent: bool = False,
+        matte: ColorInput = BLACK,
+    ) -> pygame.Surface:
+        """Render with straight RGBA transparency or composite onto an opaque matte."""
         if (frame.cols, frame.rows) != self.grid:
             raise ValueError("Rasterizer grid differs from frame")
-        surface = pygame.Surface(self.native_size)
-        bg = np.rint(frame.bg * frame.ba[:, None]).astype(np.uint8)
+        surface = pygame.Surface(
+            self.native_size, pygame.SRCALPHA if transparent else 0
+        )
         fg = frame.fg
+        bg = frame.bg
+        base = as_color(matte).rgb
+        if not transparent:
+            alpha = frame.ba[:, None]
+            composite = bg * alpha
+            if base != BLACK.rgb:
+                surface.fill(base)
+                composite += np.asarray(base, np.float32) * (1 - alpha)
+            bg = np.rint(composite).astype(np.uint8)
         if not self.color:
             bg = np.repeat(np.rint(bg @ LUMA).astype(np.uint8)[:, None], 3, axis=1)
             fg = np.repeat(np.rint(fg @ LUMA).astype(np.uint8)[:, None], 3, axis=1)
-        grid = pygame.surfarray.make_surface(
-            bg.reshape(frame.rows, frame.cols, 3).transpose(1, 0, 2)
-        )
+            if not transparent:
+                gray = round(float(np.asarray(base) @ LUMA))
+                surface.fill((gray, gray, gray))
+        if transparent:
+            rgba = np.column_stack((bg, np.rint(frame.ba * 255).astype(np.uint8)))
+            rgba[rgba[:, 3] == 0, :3] = 0
+            grid = pygame.image.frombytes(rgba.tobytes(), self.grid, "RGBA")
+        else:
+            grid = pygame.surfarray.make_surface(
+                bg.reshape(frame.rows, frame.cols, 3).transpose(1, 0, 2)
+            )
         surface.blit(pygame.transform.scale(grid, self.content.size), self.content)
         batch: list[tuple[pygame.Surface, pygame.Rect]] = []
         for index in np.flatnonzero((frame.glyph != " ") & (frame.fa > 0)):
@@ -158,12 +187,39 @@ class Rasterizer:
         surface.blits(batch, doreturn=False)
         surface.set_clip(None)
         if self.native_size != self.size:
+            if transparent:
+                return _scale_rgba(surface, self.size)
             return pygame.transform.smoothscale(surface, self.size)
         return surface
 
-    def save_png(self, frame: Frame, path: Path) -> None:
-        """Write the rendered frame to a PNG path."""
-        pygame.image.save(self(frame), path)
+    def save_png(
+        self,
+        frame: Frame,
+        path: Path,
+        *,
+        transparent: bool = False,
+        matte: ColorInput = BLACK,
+    ) -> None:
+        """Write PNG pixels with an optional alpha channel or matte."""
+        pygame.image.save(
+            self.render(frame, transparent=transparent, matte=matte), path
+        )
+
+
+def _scale_rgba(surface: pygame.Surface, size: tuple[int, int]) -> pygame.Surface:
+    """Filter premultiplied pixels, then restore straight alpha for a PNG."""
+    scaled = pygame.transform.smoothscale(surface.premul_alpha(), size)
+    alpha = pygame.surfarray.array_alpha(scaled)[..., None]
+    rgb = pygame.surfarray.pixels3d(scaled)
+    straight = np.divide(
+        rgb.astype(np.float32) * 255,
+        alpha,
+        out=np.zeros_like(rgb, dtype=np.float32),
+        where=alpha > 0,
+    )
+    rgb[:] = np.rint(straight).clip(0, 255).astype(np.uint8)
+    del rgb
+    return scaled
 
 
 def raster_sample(

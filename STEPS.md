@@ -46,9 +46,10 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Later, outside the initial implementation
 
-- [ ] Add still image and video-to-ASCII conversion, including color and plain-text output.
-- [ ] Explore optional contrast normalization and edge-aware glyph selection for media conversion. Reuse ordered dithering from the math fields API.
+- [ ] Add video-to-ASCII conversion using the shared image pipeline.
+- [ ] Explore edge-aware glyph selection for media conversion.
 - [ ] Revisit disk-backed recording only if actual workloads justify it.
+- [ ] Design scene directories, their entry point, and automatic relative asset resolution.
 
 ## Decisions and implementation notes
 
@@ -142,3 +143,16 @@ This checklist is the continuation point for implementation. Update it as work l
 - Inspected the bundled Embers and Sine Wave output after moving them onto the shared color and timing APIs.
 - Loaded the complete AGENTS_USER.md example from a separate scenes directory and rendered it with the headless CLI.
 - All 38 focused tests, strict typing, Ruff, formatting, and spelling checks passed.
+
+## Milestone 14: Image conversion and reusable textures
+
+- [x] Add Pillow image loading, grid fit and resampling, intensity mapping, glyph quantization, configurable palettes, and transparency.
+- [x] Cache converted textures and make them reusable and scalable in scene layers.
+- [x] Add headless image conversion to plain text, terminal color, and PNG through the same library API.
+- [x] Verify transparent output, cache reuse, and scene placement. Document authoring and CLI usage while leaving scene directory discovery for the next revision.
+
+### Verification
+
+- Asciified a transparent image to plain text, truecolor ANSI, and an RGBA PNG. Inspected the glyph output and verified that transparent cells have zero alpha.
+- Exercised a separate scene that loads the texture in setup and stamps it at changing positions and sizes. Inspected a frame and verified 30 frames at 30 FPS in the exported clip.
+- The focused tests cover aspect-aware fit and crop, palette mapping, custom intensity mapping, both dithering paths, cache reuse, alpha preservation, and scaled compositing. All 46 tests and quality checks passed.

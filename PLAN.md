@@ -9,7 +9,7 @@ The project has two eventual capabilities:
 1. **Programmatic animation framework** — scenes composed from objects, layers, motion, and optional effects.
 2. **Image/video to ASCII conversion** — convert existing visual media to character output, with color and monochrome/text output.
 
-The first capability is the initial focus. Media conversion is deferred until the framework and its frame representation are established; its implementation should reuse the rendering and export pipeline where practical.
+The animation framework and still-image conversion share the same character frame model. Video conversion remains a later capability.
 
 The framework is an engine and component library. Individual animations are separate Python scripts/classes built on the engine; the engine should not hard-code a particular scene or storytelling style.
 
@@ -52,9 +52,9 @@ The framework is an engine and component library. Individual animations are sepa
 - Support per-cell character, foreground/background colors, separate foreground/background opacity, and an explicit blending policy.
 - Demonstrate one attachable effect and one particle-based effect without making effects mandatory for every layer.
 
-### Later capability: media conversion
+### Media conversion
 
-- Convert still images and video frames to ASCII.
+- Convert still images to ASCII with Pillow. Add video decoding and frame conversion later.
 - Support colored output and monochrome/text output.
 - Reuse the character-cell/frame model, preview, debugging, and video export where possible.
 - Keep media decoding/conversion separate from scene simulation and effects.
@@ -115,7 +115,7 @@ Frame representation (NumPy-backed character, color, and coverage data)
 ### Frame data and rendering
 
 - Use flat one-dimensional contiguous arrays for per-cell frame fields when that simplifies composition and improves locality; retain explicit rows/columns and coordinate conversion at API boundaries. NumPy supports flat arrays and reshaping views, so a 2D view can be exposed for debugging without requiring nested Python lists.
-- Validate NumPy as the frame-data foundation with a small benchmark/prototype before expanding the API. It fits vectorized image/frame operations and the planned media conversion, but simple Python or pygame surfaces may be better for some sparse scene operations. Keep storage behind a frame abstraction so this choice can be revised based on measurements.
+- Validate NumPy as the frame-data foundation with a small benchmark/prototype before expanding the API. It fits vectorized image and frame operations, but simple Python or pygame surfaces may be better for some sparse scene operations. Keep storage behind a frame abstraction so this choice can be revised based on measurements.
 - The initial frame representation needs character/glyph identity, foreground/background color data, and coverage/opacity; exact dtypes and channel layout are an implementation decision to validate with a prototype.
 - Keep simulation data separate from rendered frame data. Renderers consume a composed frame rather than owning scene behavior.
 - The pygame backend displays the same final frame representation used by inspection and export.
@@ -123,7 +123,7 @@ Frame representation (NumPy-backed character, color, and coverage data)
 - Expose grid and pixel dimensions and font settings. Support configurable sampling and alpha coverage for subcell movement. Favor a stable glyph in smooth strokes so quantized direction changes do not flicker.
 - Use colored cells when physical cell dimensions fall below the configurable glyph rendering threshold. Retain the full logical character grid for scene state and text output.
 - Define a global default glyph ramp/character set for density mapping, with a per-scene override when a scene needs a different look. A glyph ramp is an ordered set of characters from visually sparse/light to dense/dark (starter default: `" .:-=+*#@"`; character ink density depends on the selected font). Raw cell characters remain explicitly controllable by scene code.
-- Support direct per-cell edits and sampled math fields as alternatives to primitives. A field can use ordered dithering, and a scene can select or animate explicit glyphs independently. Media conversion can later add luminance weighting, contrast normalization, and edge-aware glyph selection.
+- Support direct per-cell edits and sampled math fields as alternatives to primitives. A field can use ordered dithering, and a scene can select or animate explicit glyphs independently. Still-image conversion shares glyph quantization and adds luminance weighting and contrast normalization. Edge-aware glyph selection remains an extension.
 - Cache glyph surfaces. Evaluate a pre-rendered glyph texture atlas for pygame display and export if profiling shows font rendering is material; avoid rendering each character from a font on every frame.
 
 ### Effects and particles
@@ -212,7 +212,7 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 
 ## Not in the first milestone
 
-- Image/video-to-ASCII conversion.
+- Video-to-ASCII conversion and scene packages with bundled assets.
 - A full 3D renderer or physics engine (scene-authored 2D projections remain in scope).
 - A comprehensive effect catalog before the effect API is validated.
 - A visual scene editor or required scene serialization format.
@@ -235,3 +235,10 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - Provide generic glyph sprites, eased keyframes and time cues, and 2D camera transforms. Offer point projection and a cell depth buffer for perspective scenes while keeping world geometry, surfaces, and lighting scene-owned.
 - Include a math-only example that evaluates two radial waves over a 2D NumPy grid. It uses color and glyph quantization directly and demonstrates how field-based animation fits the same pipeline as geometry.
 - Maintain a dedicated scene-author agent guide and runnable usage examples as the public library grows.
+
+## Image conversion and assets
+
+- Use Pillow to decode a still image and shared options to fit it to an aspect-correct cell grid. Map image channels to glyph intensity with optional normalization, brightness, contrast, gamma, inversion, and dithering. Support source colors, fixed ink, custom palettes, and separate foreground and background opacity.
+- Expose conversion both as a headless CLI and as an immutable texture loader. Cache disk-backed conversions by path and options. Keep decoder work in scene setup, so rendering only positions, scales, and composites textures.
+- Export plain glyph grids, truecolor ANSI, and transparent or matted PNGs from the same texture. A scene uses the existing layer model and compositor.
+- Keep scene discovery unchanged for this revision. A later revision can define a scene folder, entry point, relative asset paths, and local helper modules.

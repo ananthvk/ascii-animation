@@ -44,6 +44,7 @@ diagnostic frames to an ignored local output location as you refine the scene.
 | Shape, curve, label | `ascii_animation.graphics`, `styled_text`, `TextStyle` |
 | Scalar or color field | `Layout.mesh()`, `ctx.paint()`, `Gradient.planes()` |
 | Repeatable ASCII artwork | `Sprite.from_text(...)` plus `stamp()` |
+| Existing image asset | `load_texture(path, ImageOptions(...))` during setup, then `Texture.stamp()` in the view |
 | Sparks, rain, dust | `Particle`, `draw_particles()`, and `ctx.random` |
 | Phase changes, reveals, camera paths | `progress()`, `Timeline`, and `periodic_between()` |
 | Pan, zoom, rotation, or perspective points | `Camera2D`, `PerspectiveCamera`, `DepthBuffer` |
@@ -61,6 +62,35 @@ and a scene-owned count in the model. Derive a local generator from a
 stable subsystem name and event number, or from a stable cell or object
 identifier for procedural textures. A new call with the same keys repeats
 the stream deliberately, so rendering extra frames does not change motion.
+
+## Use an image as a texture
+
+Pass an explicit path through a scene option. Call the loader during setup
+and keep the resulting immutable texture on the configured scene or model.
+Use design coordinates to place it in the view.
+
+```python
+from pathlib import Path
+
+from ascii_animation import ImageOptions, load_texture
+
+# In configure(self, options)
+self.asset = load_texture(
+    Path(options["asset"]),
+    ImageOptions(cols=48, fit="contain", color_mode="both", dithering="ordered"),
+)
+
+# In view(self, model, ctx)
+art = ctx.frame()
+layout = ctx.layout()
+self.asset.stamp(art, *layout.cell(8, 4), cols=layout.cell(40, 0)[0])
+```
+
+Use `--scene-option asset=/path/to/image.png` when invoking a scene that
+declares the option. Convert with `asciify` to inspect the palette and
+silhouette first. Choose a transparent PNG or GIF when the scene should
+show through the background. Keep scene discovery as a single Python file
+with explicit asset paths until the folder format is introduced.
 
 ## Minimal math scene
 

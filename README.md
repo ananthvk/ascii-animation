@@ -75,6 +75,25 @@ produces a 3.5-second video. Play it on repeat in your video player or use it
 as a looping background. Use `--loop-ease cut` or `--loop-fade 0` to keep the
 full duration, for example when a scene is already periodic.
 
+## Convert an image
+
+```sh
+NON_INTERACTIVE=1 uv run ascii-animation asciify art.png --cols 96 \
+  --fit contain --color-mode both --dithering ordered \
+  --png art-ascii.png --text art-ascii.txt --ansi art-ascii.ansi
+```
+
+`asciify` prints plain text if no destination is supplied. Use `--stdout ansi`
+for terminal color or `-o` with a `.txt`, `.ansi`, or `.png` extension to save
+a result. PNG preserves alpha by default. A single grid dimension preserves
+the image aspect using `--cell-aspect`. With two dimensions, use `contain`,
+`cover`, or `stretch` to control fit.
+
+Scenes use the same `load_texture(path, ImageOptions(...))` conversion.
+Load it once during configuration or initialization, then call
+`Texture.stamp` to place or scale it. See [DOCS.md](DOCS.md) for all
+conversion settings and examples.
+
 ## Configuration
 
 Explicit CLI values win over environment variables, followed by the scene's
@@ -89,7 +108,7 @@ uv run ascii-animation --no-hud --fullscreen view embers
 ```
 
 `NON_INTERACTIVE=1` and `--non-interactive` block `view` before pygame opens a
-window. `list`, `inspect`, and `export` still work, including with scripted
+window. `list`, `asciify`, `inspect`, and `export` still work, including with scripted
 pointer or keyboard input via `--events`.
 
 | Scope | Environment variables |

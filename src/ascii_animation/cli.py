@@ -2,7 +2,6 @@
 
 import math
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, cast
 
@@ -12,6 +11,7 @@ from pydantic import ValidationError
 
 from .discovery import discover, load_scene
 from .frame import DEFAULT_RAMP
+from .image_cli import asciify
 from .looping import DEFAULT_FADE_SECONDS, LoopSeam, Sample, loop_frames
 from .raster import DEFAULT_GLYPH_MIN_PX
 from .runtime import TICKS_PER_SECOND, Runtime, Scene
@@ -28,11 +28,13 @@ from .settings import (
     DEFAULT_SPEED,
     DEFAULT_SPEED_STEP,
     DEFAULT_WIDTH,
+    CliSettings,
     Settings,
 )
 from .video import DEFAULT_CRF, DEFAULT_PRESET, encode, timed_frames
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.command()(asciify)
 
 LoopFlag = Annotated[bool, typer.Option("--loop/--no-loop", envvar="ASCII_LOOP")]
 FadeOption = Annotated[
@@ -45,15 +47,6 @@ FadeOption = Annotated[
     ),
 ]
 EasingOption = Annotated[str, typer.Option("--loop-ease", envvar="ASCII_LOOP_EASE")]
-
-
-@dataclass(frozen=True)
-class CliSettings:
-    """Store global option values and which ones came from the caller."""
-
-    settings: Settings
-    explicit: frozenset[str]
-    scene_options: Mapping[str, str]
 
 
 def _explicit(ctx: typer.Context, key: str) -> bool:

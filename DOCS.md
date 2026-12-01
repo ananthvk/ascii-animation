@@ -139,8 +139,8 @@ The engine can render layered color art, moving character sprites, curves,
 particles, and math fields at selectable cell densities. A scene can implement
 its own projections, camera, lighting, depth sorting, and occlusion in
 Python and write the final cells. The built-in renderer composes one glyph per
-cell. Media decoding, image and video conversion, detailed 3D rasterization,
-and pixel-level bloom are separate features to add when a scene needs them.
+cell. Video decoding, detailed 3D rasterization, and pixel-level bloom
+remain separate features to add when a scene needs them.
 
 ## Motion, density, and timing settings
 
@@ -483,3 +483,107 @@ for world_in_camera_space in ((0.3, 0.2, 4.5), (0.3, 0.2, 2.5)):
     if projected := projector.project(world_in_camera_space):
         depth.put(frame, *projected.cell(layout), projected.depth, Ink("*", IVORY))
 ```
+
+## Images and cell textures
+
+`ascii_animation.images` converts Pillow-readable still images to
+`Texture`. It honors EXIF orientation and reads the first frame of animated
+formats. The same conversion code drives the CLI and the scene API.
+
+```sh
+NON_INTERACTIVE=1 uv run ascii-animation asciify photo.png --cols 96 \
+  --glyphs ' .:-=+*#@' --mapping luminance --dithering floyd-steinberg \
+  --color-mode both --palette 'navy,#407ca8,ivory' \
+  --text photo.txt --ansi photo.ansi --png photo-ascii.png
+```
+
+When no output file is specified, the command prints plain text. Use
+`--stdout ansi` for terminal color, or `--output/-o FILE` to select the
+format by extension. Plain text includes the chosen glyph grid with
+fully transparent source cells blanked. PNG is transparent by default.
+Use `--opaque --matte '#101522'` for an opaque background. ANSI has no alpha
+channel, so its colors use `--matte` as the assumed terminal backdrop.
+
+| Setting | Options and units |
+| --- | --- |
+| Grid | `--cols`, `--rows`, `--cell-aspect` (cell width divided by height, default 0.55). Give either dimension to infer the other. Default is 80 columns with inferred rows. |
+| Fit | `--fit contain` keeps the source with transparent padding. `cover` fills the grid by cropping. `stretch` maps the whole source directly to both grid dimensions. |
+| Fit placement | `--align-x`, `--align-y` from 0 to 1, default 0.5. They place padding or choose the crop. |
+| Sampling | `--resampling nearest`, `box`, `bilinear`, `hamming`, `bicubic`, or `lanczos` (default). Use nearest for pixel art. |
+| Glyphs and tone | `--glyphs` from low to high coverage. `--mapping` accepts `luminance` (Rec. 709), `average`, `value` (HSV), `lightness` (HSL), `red`, `green`, `blue`, or `alpha`. |
+| Tone adjustments | `--normalize` stretches the visible range. Apply `--invert`, `--contrast` around 0.5, `--brightness` as an offset, then `--gamma`. Greater gamma lightens midtones. |
+| Dithering | `--dithering none`, `ordered`, or `floyd-steinberg`. They apply to glyph density. Transparent cells stay outside the error diffusion. |
+| Color modes | `--color-mode foreground` colors glyphs from the source and leaves their background clear. `background` uses sampled background and fixed foreground ink. `both` samples both planes and scales background RGB by `--background-brightness`. `mono` uses fixed ink. |
+| Color controls | `--foreground` sets fixed ink for `mono` and `background`. `--background` selects a fixed color under visible source cells. `--palette` takes comma-separated names and hex colors and matches sampled colors by nearest RGB. |
+| Alpha controls | `--alpha-threshold` discards source cells below the threshold. The other cells retain source alpha, scaled by palette or ink alpha and `--foreground-opacity` or `--background-opacity`. All opacity settings use 0 to 1. |
+| PNG pixels | `--cell-height` defaults to 16 pixels for natural sizing. Use `--pixel-width`, `--pixel-height`, or shared `--width` and `--height` for an explicit canvas. The shared font and color settings apply. |
+
+Use the `ASCII_IMAGE_` prefix with upcased flag names and underscores for
+image-specific environment variables, for example `ASCII_IMAGE_GLYPHS`,
+`ASCII_IMAGE_PALETTE`, and `ASCII_IMAGE_ALPHA_THRESHOLD`. Cell aspect and
+cell height use `ASCII_CELL_ASPECT` and `ASCII_CELL_HEIGHT`. As in other
+commands, explicit flags take precedence over environment values.
+
+### Scene loading and placement
+
+`ImageOptions` holds the options in the table, apart from output file and
+pixel settings. `load_texture` and `convert_image` return the same immutable
+`Texture` type. The named mode types are `Fit`, `Sampling`, `Mapping`,
+`Dithering`, and `ColorMode`. A custom `PixelMapper` can take the resized
+`(rows, cols, 4)` RGBA bytes and return a finite `(rows, cols)` tone field.
+The normal glyph, color, and alpha handling is still applied.
+
+Load disk assets in `configure` or `init`. Reusing a texture in `view` does
+no disk I/O. The file loader caches recent textures by resolved path and
+options. Use `cache=False` or `clear_texture_cache()` to pick up edited
+files. Calls with a custom mapper bypass the cache. A scene should still
+store and reuse their result.
+
+```python
+from pathlib import Path
+
+from ascii_animation import Frame, ImageOptions, load_texture
+from ascii_animation.colors import NAVY, SKY_BLUE, WHITE
+
+# Once during setup
+options = ImageOptions(
+    cols=64,
+    glyphs=" .:-=+*#@",
+    palette=(NAVY, SKY_BLUE, WHITE),
+    color_mode="both",
+    alpha_threshold=0.06,
+)
+poster = load_texture(Path("assets") / "poster.png", options)
+
+# Each frame
+canvas = Frame(120, 45)
+poster.stamp(canvas, 12, 5, cols=40, opacity=0.85)
+```
+
+A single stamp dimension scales the other proportionally in cell units.
+Specify both to stretch or to adapt to another grid. Stamping clips at the
+frame edges and does source-over cell composition by default. It skips
+transparent holes. Place the canvas on its own `Layer` to move the texture
+independently or apply a scene effect. `Texture.frame()` returns a writable
+copy, `text()` returns the raw glyph grid, and `ansi(matte=...)` returns
+truecolor text. The rasterizer also accepts
+`save_png(texture.frame(), path, transparent=True)`.
+
+```python
+import numpy as np
+from PIL import Image
+
+from ascii_animation import ImageOptions, convert_image
+
+image = Image.open("poster.png")
+texture = convert_image(
+    image,
+    ImageOptions(cols=48, color_mode="mono"),
+    mapper=lambda rgba: np.max(rgba[..., :3], axis=-1) / 255,
+)
+image.close()
+```
+
+Scene folders and automatic relative asset resolution are deferred. Pass an
+explicit path for now. Current scene discovery continues to load Python
+files by their filename stems.

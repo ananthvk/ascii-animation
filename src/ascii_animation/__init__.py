@@ -3,6 +3,7 @@
 from .camera import Camera2D, DepthBuffer, PerspectiveCamera, Point3D, ProjectedPoint
 from .colors import RGB, RGBA, Color, ColorInput, Gradient
 from .frame import Frame, FrameEffect, GlyphSize, Ink, Layer
+from .images import ImageOptions, clear_texture_cache, convert_image, load_texture
 from .layout import Layout, Point
 from .randomness import RandomKey, RandomSource
 from .runtime import (
@@ -23,10 +24,16 @@ from .runtime import (
 )
 from .sprites import Sprite
 from .text import TextStyle, styled_text
+from .textures import Texture
 from .timeline import Keyframe, Timeline
 from .tone import GlyphCycle, paint_intensity
 
 __all__ = [
+    "ImageOptions",
+    "Texture",
+    "clear_texture_cache",
+    "convert_image",
+    "load_texture",
     "Camera2D",
     "DepthBuffer",
     "PerspectiveCamera",
