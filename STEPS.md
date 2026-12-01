@@ -199,3 +199,6 @@ This checklist is the continuation point for implementation. Update it as work l
   water ripples and reflections, and drifting mist.
 - [x] Refine the scene across three passes of headless PNG, text, and contact
   sheet review. Verify the 24-second loop and export it at 30 FPS.
+- [x] Add a foreground-only presentation with a live toggle and a scene
+  option. Verify transparent cell backgrounds and longer rain strokes on a
+  282 × 105 grid.

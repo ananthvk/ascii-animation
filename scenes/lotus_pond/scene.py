@@ -7,10 +7,14 @@ from typing import override
 
 import numpy as np
 from numpy.typing import NDArray
+from pydantic import BaseModel, ConfigDict
 
 from ascii_animation import (
     Context,
+    Frame,
+    GlyphSize,
     ImageOptions,
+    Key,
     Layer,
     Message,
     Scene,
@@ -63,16 +67,56 @@ SHORE_OPTIONS = ImageOptions(
     color_mode="both",
     background_brightness=0.66,
 )
+GLYPH_SHORE_OPTIONS = SHORE_OPTIONS.model_copy(
+    update={
+        "cols": 2 * GRID_COLS,
+        "rows": 2 * GRID_ROWS,
+        "color_mode": "foreground",
+        "dithering": "none",
+    }
+)
+GLYPH_INK_GAMMA = 0.55
+GLYPH_INK_COLORS = np.frombuffer(
+    bytes(round(255 * (n / 255) ** GLYPH_INK_GAMMA) for n in range(256)), dtype=np.uint8
+)
+BOLD_PLANT_GLYPH = GlyphSize(bold=True)
 
 
 def shore_tone(pixels: NDArray[np.uint8]) -> Field:
     """Give the forest a full glyph range and reserve light glyphs for water."""
-    y = np.arange(GRID_ROWS)[:, None] * DESIGN_HEIGHT / GRID_ROWS
+    rows = pixels.shape[0]
+    y = np.arange(rows)[:, None] * DESIGN_HEIGHT / rows
     depth = np.clip((y - SHORELINE) / 5.0, 0, 1)
     light = (pixels[..., :3] @ (0.2126, 0.7152, 0.0722)) / 255
-    land = np.clip((light - 0.04) / 0.75, 0, 1) ** 0.78
-    water = np.clip((light - 0.15) * 1.29, 0, 1)
-    return land * (1 - depth) + water * depth
+    land: Field = np.clip((light - 0.04) / 0.75, 0, 1)
+    land **= 0.78
+    land *= 1 - depth
+    land += np.clip((light - 0.15) * 1.29, 0, 1) * depth
+    return land
+
+
+def glyph_shore_tone(pixels: NDArray[np.uint8]) -> Field:
+    """Preserve shadow detail in the pavilion when only glyphs carry tone."""
+    rows = pixels.shape[0]
+    y = np.arange(rows)[:, None] * DESIGN_HEIGHT / rows
+    depth = np.clip((y - SHORELINE) / 4, 0, 1)
+    tone = shore_tone(pixels)
+    tone **= 0.53 + 0.52 * depth
+    return tone
+
+
+def use_foreground_ink(frame: Frame) -> None:
+    """Lift glyph colors so the scene reads with transparent cell paper."""
+    frame.fg[:] = GLYPH_INK_COLORS[frame.fg]
+    frame.ba.fill(0)
+    frame.bg.fill(0)
+
+
+class PondOptions(BaseModel):
+    """Choose the initial presentation in the viewer or a headless render."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    foreground_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -80,12 +124,21 @@ class Model:
     """Retain the shore texture, seeded paths, and fixed-step loop phase."""
 
     shore: Texture
+    glyph_shore: Texture
     weather: Weather
+    foreground_only: bool
     cycle: float = 0
 
 
 class LotusPond(Scene[Model]):
     """Look across a lotus pond toward a pavilion during morning rain."""
+
+    options = PondOptions()
+
+    @override
+    def configure(self, options: Mapping[str, str]) -> None:
+        """Read the initial rendering mode from the scene options."""
+        self.options = PondOptions.model_validate(options)
 
     @override
     def settings_defaults(self) -> Mapping[str, object]:
@@ -97,6 +150,7 @@ class LotusPond(Scene[Model]):
             "height": 654,
             "duration": PERIOD_SECONDS,
             "loop_ease": "cut",
+            "glyph_min_px": 0,
         }
 
     @override
@@ -105,11 +159,18 @@ class LotusPond(Scene[Model]):
         shore = load_texture(
             self.asset_path("shore.webp"), SHORE_OPTIONS, mapper=shore_tone
         )
-        return Model(shore, make_weather(ctx.random))
+        glyph_shore = load_texture(
+            self.asset_path("shore.webp"), GLYPH_SHORE_OPTIONS, mapper=glyph_shore_tone
+        )
+        return Model(
+            shore, glyph_shore, make_weather(ctx.random), self.options.foreground_only
+        )
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
-        """Sample every motion from a single periodic simulation clock."""
+        """Advance the weather clock and allow a live style toggle."""
+        if isinstance(msg, Key) and msg.name == "f" and msg.kind == "down":
+            return Transition(replace(model, foreground_only=not model.foreground_only))
         if isinstance(msg, Tick):
             cycle = (
                 msg.number % (msg.rate * PERIOD_SECONDS) / (msg.rate * PERIOD_SECONDS)
@@ -123,7 +184,8 @@ class LotusPond(Scene[Model]):
         layout = ctx.layout(DESIGN_WIDTH, DESIGN_HEIGHT)
         phase = model.cycle * tau
         shore, reflection, rain, water, plants = (ctx.frame() for _ in range(5))
-        model.shore.stamp(shore, 0, 0, cols=ctx.cols, rows=ctx.rows)
+        texture = model.glyph_shore if model.foreground_only else model.shore
+        texture.stamp(shore, 0, 0, cols=ctx.cols, rows=ctx.rows)
         shade_shore(shore, layout, phase)
 
         for lotus in LOTUSES:
@@ -142,13 +204,23 @@ class LotusPond(Scene[Model]):
                 draw_leaf(plants, layout, plant, phase)
             else:
                 draw_lotus(plants, layout, plant, phase)
-        return tuple(Layer(frame) for frame in (shore, reflection, rain, water, plants))
+        frames = (shore, reflection, rain, water, plants)
+        if model.foreground_only:
+            for frame in frames:
+                use_foreground_ink(frame)
+            plants.glyph_sizes.update(
+                (int(cell), BOLD_PLANT_GLYPH)
+                for cell in np.flatnonzero(plants.fa > 0.5)
+            )
+        return tuple(Layer(frame) for frame in frames)
 
     @override
     def help(self, model: Model) -> tuple[str, ...]:
         """Describe the ambient scene and its built-in loop."""
+        mode = "Foreground only" if model.foreground_only else "Colored cells"
         return (
             "Lotus Pond · A monsoon morning",
+            f"F toggles foreground-only rendering. Current mode is {mode}.",
             "Rain, mist, and flowers repeat naturally every 24 seconds.",
         )
 

@@ -86,9 +86,14 @@ full duration, for example when a scene is already periodic.
 Watch a quiet monsoon morning from a fixed view across the pond. Lotus plants
 sway and collect rain, and the reflected pavilion and lantern shimmer behind
 the drifting petals. The scene repeats naturally every 24 seconds.
+Press **F** in the viewer to switch between colored cells and foreground-only
+ASCII. Set `foreground_only=true` as a scene option to open, inspect, or export
+the glyph-only version directly.
 
 ```sh
 uv run ascii-animation --no-hud view lotus_pond
+uv run ascii-animation --cols 282 --rows 105 --scene-option foreground_only=true \
+  view lotus_pond
 NON_INTERACTIVE=1 uv run ascii-animation export lotus_pond --duration 24 \
   --fps 30 --loop --loop-ease cut -o lotus-pond.mp4
 ```

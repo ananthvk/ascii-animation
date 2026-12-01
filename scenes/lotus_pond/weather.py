@@ -1,11 +1,11 @@
 """Animate rainfall, pond disturbances, drifting mist, and small wildlife."""
 
 from dataclasses import dataclass
-from math import cos, sin, tau
+from math import ceil, cos, sin, tau
 
 import numpy as np
 
-from ascii_animation import Frame, Ink, Layout, Point, RandomSource
+from ascii_animation import Frame, GlyphSize, Ink, Layout, Point, RandomSource
 
 from .plants import RUNOFF_FALL_FRACTION, RUNOFF_ROLL_FRACTION, Field, Leaf, Patch
 
@@ -15,10 +15,13 @@ SHORELINE = 30.7
 PERIOD_SECONDS = 24
 RAIN_COUNT = 1400
 IMPACT_COUNT = 55
-RAIN_COLOR = (181, 213, 204)
+RAIN_COLOR = (192, 225, 216)
 RIPPLE_COLOR = (143, 189, 173)
 MIST_COLOR = (159, 187, 174)
 FALL_START = -5.5
+RAIN_FINE_LENGTH = 0.85
+RAIN_STREAK_LENGTH = 3.0
+RAIN_STREAK_STYLE = GlyphSize(bold=True)
 RAIN_NEAR_COLOR = (206, 228, 215)
 LANTERN_CENTER = (129.7, 25.35)
 LANTERN_GLOW = (245, 181, 103)
@@ -75,29 +78,35 @@ def make_weather(random: RandomSource) -> Weather:
 
 
 def draw_rain(frame: Frame, layout: Layout, weather: Weather, cycle: float) -> None:
-    """Draw vertical streaks with fractional coverage between cell rows."""
+    """Sample vertical strokes with lengths that hold up on dense grids."""
     x, end, offset, passes, brightness, streak = weather.paths
     age = (cycle * passes + offset) % 1
-    start = FALL_START
-    y = start + age * (end - start)
+    y = FALL_START + age * (end - FALL_START)
     col = np.clip((x * layout.cols / DESIGN_WIDTH).astype(int), 0, layout.cols - 1)
-    raster_y = y * layout.rows / DESIGN_HEIGHT
-    row = np.floor(raster_y).astype(int)
-    fraction = raster_y - row
+    rows_per_unit = layout.rows / layout.design_rows
+    tip = y * rows_per_unit + 0.5
+    row = np.floor(tip).astype(int)
+    length = np.where(streak > 0, RAIN_STREAK_LENGTH, RAIN_FINE_LENGTH) * rows_per_unit
+    tail = tip - length
     fade = np.minimum(1, (end - y) / 3.5)
-    light = brightness * fade * (1 + 0.41 * streak)
-    for dy, weight, glyph in (
-        (0, 1 - fraction, "'"),
-        (1, fraction, "'"),
-        (-1, (0.5 + 0.5 * fraction) * streak, "|"),
-    ):
-        yy = row + dy
-        coverage = weight * light
+    light = np.where(streak > 0, 0.15 + 1.76 * brightness, brightness) * fade
+    glyph = np.where(streak > 0, "|", "'")
+    for distance in range(ceil(RAIN_STREAK_LENGTH * rows_per_unit) + 1):
+        yy = row - distance
+        weight = np.minimum(tip, yy + 1) - np.maximum(tail, yy)
+        taper = np.clip((yy + 0.5 - tail) / length, 0, 1)
+        coverage = weight * light * (0.45 + 0.55 * taper)
         visible = (yy >= 0) & (yy < frame.rows) & (coverage > 0.021)
         cells = yy[visible] * frame.cols + col[visible]
-        np.maximum.at(frame.fa, cells, coverage[visible])
-        frame.fg[cells] = RAIN_COLOR
-        frame.glyph[cells] = glyph
+        opacity = coverage[visible].astype(frame.fa.dtype)
+        np.maximum.at(frame.fa, cells, opacity)
+        strongest = opacity == frame.fa[cells]
+        frame.glyph[cells[strongest]] = glyph[visible][strongest]
+    frame.fg[frame.fa > 0] = RAIN_COLOR
+    frame.glyph_sizes.update(
+        (int(cell), RAIN_STREAK_STYLE)
+        for cell in np.flatnonzero((frame.glyph == "|") & (frame.fa > 0.16))
+    )
 
 
 def ripple(
