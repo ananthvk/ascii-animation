@@ -1,7 +1,7 @@
 [project]
 name = "ascii-animation"
 version = "0.1.0"
-description = "Add your description here"
+description = "A reusable framework for interactive ASCII animations"
 readme = "README.md"
 authors = [
     { name = "ananthvk", email = "mailstoanantha@gmail.com" }
@@ -13,14 +13,52 @@ dependencies = [
     "numpy>=2.5.5",
     "pydantic>=2.14.4",
     "pygame-ce>=2.5.8",
-    "pytest>=9.2.0",
     "structlog>=26.1.0",
     "typer>=0.29.3",
 ]
 
 [project.scripts]
-ascii-animation = "ascii_animation:main"
+ascii-animation = "ascii_animation.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.12.0,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "codespell>=2.4.1",
+    "mypy>=1.15.0",
+    "pre-commit>=4.2.0",
+    "pytest>=9.2.0",
+    "ruff>=0.11.0",
+    "taskipy>=1.14.1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+src = ["src", "scenes", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["src"]
+
+[tool.taskipy.tasks]
+format = "ruff format . && ruff check --fix ."
+lint = "ruff check ."
+typecheck = "mypy --strict src"
+test = "pytest -q"
+codespell = "codespell AGENTS.md PLAN.md STEPS.md README.md src scenes tests"
+check = "task format && task lint && task typecheck && task test && task codespell"

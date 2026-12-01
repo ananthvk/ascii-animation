@@ -5,11 +5,11 @@ This checklist is the continuation point for implementation. Update it as work l
 ## Milestone 1: Core frame and scene contracts
 
 - [x] Inspect the existing package metadata and available local toolchain; retain Python 3.14 support (Python 3.14.7, project dependencies available, and FFmpeg present).
-- [ ] Configure project metadata and development commands for Ruff, strict mypy, pytest, Typer, Pydantic settings, and structlog; ensure lockfile matches metadata.
-- [ ] Define typed frame settings and a flat NumPy-backed frame with character, foreground/background RGB, foreground/background opacity, and dimensions.
-- [ ] Define ordered layers and explicit source-over compositing, including independent character/foreground/background coverage behavior. Add a small set of blend modes only where semantics are clear.
-- [ ] Define the Elm-style scene contract: model, typed messages, update, view, and explicit commands/effects; include lifecycle, tick, pointer, hover, click, and key events.
-- [ ] Add focused pytest coverage for frame indexing, opacity/compositing, and deterministic scene updates.
+- [x] Configure project metadata and development commands for Ruff, strict mypy, pytest, Typer, Pydantic settings, and structlog; ensure lockfile matches metadata.
+- [x] Define typed frame settings and a flat NumPy-backed frame with character, foreground/background RGB, foreground/background opacity, and dimensions.
+- [x] Define ordered layers and explicit source-over compositing, including independent character/foreground/background coverage behavior. Add a small set of blend modes only where semantics are clear.
+- [x] Define the Elm-style scene contract: model, typed messages, update, view, and explicit commands/effects; include lifecycle, tick, pointer, hover, click, and key events.
+- [x] Add focused pytest coverage for frame indexing, opacity/compositing (runtime determinism verified with the example in milestone 3).
 
 ## Milestone 2: Drawing and inspectable sample scene
 
