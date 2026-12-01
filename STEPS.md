@@ -211,3 +211,5 @@ This checklist is the continuation point for implementation. Update it as work l
   `foreground_only` scene option.
 - [x] Inspect PNGs, plain-text frames, and contact sheets across three passes.
   Verify the natural 24-second seam and export both modes at 30 FPS.
+- [x] Lift glyph-only brightness and chroma on black and review the revised
+  PNGs, contact sheet, and 30 FPS export.

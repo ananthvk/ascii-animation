@@ -27,12 +27,16 @@ from .landscape import draw_landscape
 from .motion import SECONDS, Weather, draw_motion, weather_from
 from .painting import DESIGN_COLS, DESIGN_ROWS, Canvas
 
-# Lifting the midtones helps strokes retain their weight without colored paper.
-INK_WITHOUT_PAPER = np.asarray(
-    [round(255 * (level / 255) ** 0.66) for level in range(256)], dtype=np.uint8
+# Brightness and chroma need independent adjustments on black.
+GLYPH_BRIGHTNESS = np.asarray(
+    [round(255 * (level / 255) ** 0.49) for level in range(256)], dtype=np.int16
 )
-INK_WITHOUT_PAPER.setflags(write=False)
+GLYPH_BRIGHTNESS.setflags(write=False)
+GLYPH_CHROMA_GAIN = 2.2
 BOLD_INK = GlyphSize(bold=True)
+HIGHLIGHT_LEVEL = 155
+ACCENT_LEVEL = 97
+ACCENT_CHROMA = 24
 
 
 class ValleyOptions(BaseModel):
@@ -60,6 +64,21 @@ def build_landscape(layout: Layout, random: RandomSource) -> Frame:
     for plane in (frame.glyph, frame.fg, frame.bg, frame.fa, frame.ba):
         plane.setflags(write=False)
     return frame
+
+
+def use_glyph_colors(frame: Frame) -> None:
+    """Lift glyph brightness and strengthen hue against empty cells."""
+    ink = frame.fg.astype(np.int16)
+    peak = ink.max(axis=1)
+    gap = peak[:, None] - ink
+    chroma = gap.max(axis=1)
+    rgb = GLYPH_BRIGHTNESS[peak, None] - GLYPH_CHROMA_GAIN * gap
+    frame.fg[:] = np.clip(np.rint(rgb), 0, 255)
+    accents = (peak >= ACCENT_LEVEL) & (chroma >= ACCENT_CHROMA)
+    bold = (frame.fa > 0) & ((peak >= HIGHLIGHT_LEVEL) | accents)
+    frame.glyph_sizes.update((int(cell), BOLD_INK) for cell in np.flatnonzero(bold))
+    frame.bg.fill(0)
+    frame.ba.fill(0)
 
 
 class MoonValley(Scene[Model]):
@@ -123,13 +142,7 @@ class MoonValley(Scene[Model]):
         layout = ctx.layout(DESIGN_COLS, DESIGN_ROWS)
         draw_motion(Canvas(frame, layout, model.random), model.phase, model.weather)
         if model.foreground_only:
-            bright = (frame.fg.max(axis=1) >= 155) & (frame.fa > 0)
-            frame.glyph_sizes.update(
-                (int(cell), BOLD_INK) for cell in np.flatnonzero(bright)
-            )
-            frame.fg[:] = INK_WITHOUT_PAPER[frame.fg]
-            frame.bg.fill(0)
-            frame.ba.fill(0)
+            use_glyph_colors(frame)
         return (Layer(frame),)
 
     @override

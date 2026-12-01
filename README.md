@@ -105,12 +105,14 @@ tree, grass and leaves stir while mist drifts between three mountain ridges.
 The scene loops naturally every 24 seconds.
 
 Press **F** to switch between colored cell backgrounds and colored glyphs
-on an empty background. Use `foreground_only=true` to start in glyph-only
-mode, including for headless inspection and export.
+on an empty background. The glyph-only palette lifts the greens and blues
+for visibility on black. Use `foreground_only=true` to start in glyph-only
+mode, including for headless inspection and export. PNGs and MP4s show the
+color palette. Plain-text dumps store the characters alone.
 
 ```sh
 uv run ascii-animation --no-hud view moon_valley
-uv run ascii-animation --scene-option foreground_only=true view moon_valley
+uv run ascii-animation --color --scene-option foreground_only=true view moon_valley
 NON_INTERACTIVE=1 uv run ascii-animation export moon_valley --duration 24 \
   --fps 30 --loop --loop-ease cut -o moon-valley.mp4
 ```

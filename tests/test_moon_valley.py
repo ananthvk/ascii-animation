@@ -40,6 +40,10 @@ def test_style_switch_preserves_phase_and_works_through_resize() -> None:
     assert glyph_only.fa.any()
     assert not glyph_only.ba.any()
     assert not glyph_only.bg.any()
+    visible = glyph_only.fa > 0
+    colored_chroma = np.ptp(colored.fg[visible], axis=1).mean()
+    glyph_chroma = np.ptp(glyph_only.fg[visible], axis=1).mean()
+    assert glyph_chroma > colored_chroma * 1.5
 
     runtime.resize(144, 54)
     configured = load_scene(MOON_VALLEY)
