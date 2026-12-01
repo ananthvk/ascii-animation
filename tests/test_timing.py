@@ -1,5 +1,6 @@
 from ascii_animation import (
     Context,
+    GridResized,
     Ink,
     Layer,
     Message,
@@ -36,3 +37,20 @@ def test_export_time_grid_and_event_replay() -> None:
     expected = ["0", "4", "6", "8"]
     for _ in range(2):
         assert [f.text() for f in timed_frames(runtime, 0.11, 30, events)] == expected
+
+
+class ResizeCounter(Counter):
+    def update(self, model: int, msg: Message) -> Transition[int]:
+        if isinstance(msg, GridResized):
+            return Transition(model + msg.cols)
+        return super().update(model, msg)
+
+
+def test_grid_resize_preserves_timeline_and_dispatches_event_once() -> None:
+    runtime = Runtime(ResizeCounter(), Context(2, 2))
+    runtime.advance(2)
+    runtime.resize(3, 5)
+    runtime.resize(3, 5)
+    assert runtime.tick == 120
+    assert runtime.model == 123
+    assert (runtime.frame().cols, runtime.frame().rows) == (3, 5)

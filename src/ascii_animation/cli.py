@@ -83,7 +83,9 @@ def _scene(settings: Settings, name: str) -> Runtime[object]:
             raise ValueError(
                 f"Unknown scene {name!r}. Available: {', '.join(matches) or '(none)'}"
             )
-        return Runtime(load_scene(matches[name]), settings.context())
+        runtime = Runtime(load_scene(matches[name]), settings.context())
+        runtime.set_viewport(settings.width, settings.height)
+        return runtime
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
 
@@ -167,7 +169,7 @@ def view(
     ] = None,
     ffmpeg: Annotated[str, typer.Option(envvar="ASCII_FFMPEG")] = "ffmpeg",
 ) -> None:
-    """Play, interact with, and record a scene in pygame."""
+    """Play a scene continuously. Duration applies to Export Scene."""
     from .viewer import Playback, Viewer
 
     settings = cast(Settings, ctx.obj)

@@ -1,7 +1,8 @@
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from enum import IntEnum
 from typing import Literal
 
 from .frame import DEFAULT_RAMP, Frame, Layer, compose
@@ -23,12 +24,30 @@ class Context:
         return self.ramp[round(max(0, min(1, brightness)) * (len(self.ramp) - 1))]
 
 
-@dataclass(frozen=True)
-class Loaded: ...
+class SceneEvent:
+    """Base for engine events and an extension point for application messages."""
 
 
 @dataclass(frozen=True)
-class Tick:
+class Loaded(SceneEvent):
+    """A fresh model is ready, including after explicit restart."""
+
+
+@dataclass(frozen=True)
+class GridResized(SceneEvent):
+    previous: tuple[int, int]
+    cols: int
+    rows: int
+
+
+@dataclass(frozen=True)
+class ViewportResized(SceneEvent):
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class Tick(SceneEvent):
     number: int
 
     @property
@@ -36,20 +55,36 @@ class Tick:
         return self.number / TICKS_PER_SECOND
 
 
+class PointerButton(IntEnum):
+    NONE = 0
+    LEFT = 1
+    MIDDLE = 2
+    RIGHT = 3
+
+
+type PointerKind = Literal["hover", "leave", "press", "hold", "release", "click"]
+
+
 @dataclass(frozen=True)
-class Pointer:
-    kind: Literal["hover", "click"]
+class Pointer(SceneEvent):
+    kind: PointerKind
     x: int
     y: int
-    button: int = 0
+    button: int = PointerButton.NONE
+    inside: bool = True
+    held_seconds: float = 0
+    cancelled: bool = False
 
 
 @dataclass(frozen=True)
-class Key:
+class Key(SceneEvent):
     name: str
+    kind: Literal["down", "up"] = "down"
+    modifiers: frozenset[str] = frozenset()
+    text: str = ""
 
 
-type Message = Tick | Pointer | Key | Loaded
+type Message = SceneEvent
 
 
 @dataclass(frozen=True)
@@ -65,6 +100,11 @@ class Transition[M]:
 
 class Scene[M](ABC):
     ramp: str | None = None
+    capture_keys: frozenset[str] = frozenset()
+
+    def help(self, model: M) -> Sequence[str]:
+        """Optional scene controls shown by the viewer; may depend on model state."""
+        return ()
 
     @abstractmethod
     def init(self, ctx: Context) -> M: ...
@@ -80,6 +120,7 @@ class Runtime[M]:
     def __init__(self, scene: Scene[M], ctx: Context) -> None:
         self.scene = scene
         self.ctx = Context(ctx.cols, ctx.rows, ctx.seed, scene.ramp or ctx.ramp)
+        self.viewport: tuple[int, int] | None = None
         self.reset()
 
     def reset(self) -> None:
@@ -87,6 +128,8 @@ class Runtime[M]:
         self.input_enabled = True
         self.model = self.scene.init(self.ctx)
         self.send(Loaded())
+        if self.viewport is not None:
+            self.send(ViewportResized(*self.viewport))
 
     def send(self, msg: Message) -> None:
         if isinstance(msg, Pointer | Key) and not self.input_enabled:
@@ -95,6 +138,22 @@ class Runtime[M]:
         self.model = result.model
         for command in result.commands:
             self.input_enabled = command.enabled
+
+    def set_viewport(self, width: int, height: int) -> None:
+        if min(width, height) <= 0:
+            raise ValueError("Viewport dimensions must be positive")
+        if self.viewport != (width, height):
+            self.viewport = width, height
+            self.send(ViewportResized(width, height))
+
+    def resize(self, cols: int, rows: int) -> None:
+        if min(cols, rows) <= 0:
+            raise ValueError("Grid dimensions must be positive")
+        previous = self.ctx.cols, self.ctx.rows
+        if previous != (cols, rows):
+            # Resize the view context first so replies can use the new dimensions.
+            self.ctx = replace(self.ctx, cols=cols, rows=rows)
+            self.send(GridResized(previous, cols, rows))
 
     def advance(self, seconds: float) -> None:
         if not math.isfinite(seconds) or seconds < 0:

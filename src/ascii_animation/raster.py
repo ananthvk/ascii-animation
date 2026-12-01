@@ -33,11 +33,24 @@ class Rasterizer:
         self.size = width, height
         self.grid = cols, rows
         self.color = color
+        self.font_name = font
         self.cell_w, self.cell_h = width // cols, height // rows
         self.content = pygame.Rect(0, 0, cols * self.cell_w, rows * self.cell_h)
         self.content.center = width // 2, height // 2
         self.font = pygame.font.SysFont(font, self.cell_h)
         self._glyph = lru_cache(maxsize=GLYPH_CACHE_SIZE)(self._make_glyph)
+
+    def with_grid(self, cols: int, rows: int) -> Rasterizer:
+        if (cols, rows) == self.grid:
+            return self
+        return Rasterizer(*self.size, cols, rows, font=self.font_name, color=self.color)
+
+    def with_size(self, width: int, height: int) -> Rasterizer:
+        if (width, height) == self.size:
+            return self
+        return Rasterizer(
+            width, height, *self.grid, font=self.font_name, color=self.color
+        )
 
     def _make_glyph(self, glyph: str, color: RGB, alpha: int) -> pygame.Surface:
         rendered = self.font.render(glyph, True, color)

@@ -2,15 +2,18 @@
 
 from dataclasses import dataclass, replace
 from math import sin, tau
+from typing import override
 
 from ascii_animation import (
     Context,
+    GridResized,
     Ink,
     InputEnabled,
     Layer,
     Loaded,
     Message,
     Pointer,
+    PointerButton,
     Scene,
     Tick,
     Transition,
@@ -35,9 +38,19 @@ class Model:
 
 
 class SineWave(Scene[Model]):
+    @override
+    def help(self, model: Model) -> tuple[str, ...]:
+        return (
+            "Left click: set or remove the phase marker.",
+            "Right click: clear the marker.",
+            "The trace draws in before it accepts input.",
+        )
+
+    @override
     def init(self, ctx: Context) -> Model:
         return Model()
 
+    @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
         match msg:
             case Loaded():
@@ -49,13 +62,21 @@ class SineWave(Scene[Model]):
                     else ()
                 )
                 return Transition(replace(model, time=msg.seconds), commands)
-            case Pointer(kind="click", x=x):
+            case Pointer(kind="click", button=PointerButton.LEFT, x=x):
                 return Transition(
                     replace(model, marker=None if x == model.marker else x)
                 )
+            case Pointer(kind="click", button=PointerButton.RIGHT):
+                return Transition(replace(model, marker=None))
+            case GridResized(previous=(old_cols, _), cols=cols) if (
+                model.marker is not None
+            ):
+                marker = min(cols - 1, round(model.marker * cols / old_cols))
+                return Transition(replace(model, marker=marker))
             case _:
                 return Transition(model)
 
+    @override
     def view(self, model: Model, ctx: Context) -> tuple[Layer, ...]:
         background, base, trace = ctx.frame(), ctx.frame(), ctx.frame()
         background.bg[:] = PANEL

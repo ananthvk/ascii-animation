@@ -66,3 +66,15 @@ This checklist is the continuation point for implementation. Update it as work l
 - Exercised scene switching, pointer messages, playback pause, recording controls, offline export, and recording export through SDL dummy video. The recording was encoded at 1280 × 720 from the 960 × 540 viewer.
 - The initial viewer encodes synchronously. Recording is memory backed and the final character grid resolves to one glyph per cell.
 - Wrapper and input setup remain separate from scene code. For visual checks or new scenes, see the command examples in the README.
+
+## Milestone 6: Live controls and scene messages
+
+- [x] Keep live play continuous. Translate keyboard and pointer press, hold, release, click, and hover into scene messages.
+- [x] Add scene help and live grid controls with resize events. Keep the simulation model and playback clock across viewport changes.
+- [x] Check live recording and fresh export with grid changes, then test the viewer with SDL input.
+
+## Milestone 7: Direct drawing, built-in effects, and authoring docs
+
+- [ ] Add direct intensity and glyph animation helpers with optional ordered dithering.
+- [ ] Add composable blur, haze, trails, ripples, and glitter helpers. Keep custom effects in ordinary Python.
+- [ ] Document contracts and assumptions in code and the authoring guide. Inspect generated previews and compare engine capabilities against the animation styles reviewed.

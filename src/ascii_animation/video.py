@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -71,6 +72,8 @@ def encode(
     width, height = raster.size
     if width % 2 or height % 2 or fps <= 0:
         raise ValueError("MP4 requires even pixel dimensions and a positive FPS")
+    # FFmpeg needs one pixel size even when a live recording changes cell density.
+    raster_for_grid = lru_cache(maxsize=4)(raster.with_grid)
     log = structlog.get_logger()
     log.info("export_started", output=str(output), width=width, height=height, fps=fps)
     with TemporaryDirectory(prefix=".ascii-export-", dir=output.parent) as work:
@@ -113,7 +116,8 @@ def encode(
             count = 0
             try:
                 for frame in frames:
-                    process.stdin.write(pygame.image.tobytes(raster(frame), "RGB"))
+                    renderer = raster_for_grid(frame.cols, frame.rows)
+                    process.stdin.write(pygame.image.tobytes(renderer(frame), "RGB"))
                     count += 1
                 process.stdin.close()
             except BrokenPipeError:

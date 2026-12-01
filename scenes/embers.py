@@ -3,13 +3,17 @@
 from dataclasses import dataclass, replace
 from math import sin
 from random import Random
+from typing import override
 
 from ascii_animation import (
     Context,
+    GridResized,
     Ink,
+    Key,
     Layer,
     Message,
     Pointer,
+    PointerButton,
     Scene,
     Tick,
     Transition,
@@ -36,6 +40,8 @@ class Model:
     seed: int
     time: float = 0
     sparks: tuple[Particle, ...] = ()
+    hover: tuple[int, int] | None = None
+    holding: bool = False
 
 
 def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
@@ -55,9 +61,19 @@ def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
 
 
 class Embers(Scene[Model]):
+    @override
+    def help(self, model: Model) -> tuple[str, ...]:
+        return (
+            "Left click: scatter sparks.",
+            "Hold left or drag: feed the fire at the pointer.",
+            "Right click or C: clear sparks.",
+        )
+
+    @override
     def init(self, ctx: Context) -> Model:
         return Model((ctx.cols // 2, ctx.rows * 0.68), ctx.seed)
 
+    @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
         match msg:
             case Tick():
@@ -65,10 +81,48 @@ class Embers(Scene[Model]):
                 model = replace(model, time=msg.seconds, sparks=sparks)
                 if msg.number % EMIT_EVERY_TICKS == 0:
                     model = burst(model, model.source, count=2)
-            case Pointer(kind="click", x=x, y=y):
+                    if model.holding and model.hover is not None:
+                        model = burst(model, model.hover, count=3)
+            case Pointer(kind="click", button=PointerButton.LEFT, x=x, y=y):
                 model = burst(model, (x, y), count=SPARKS_PER_BURST)
+            case Pointer(kind="hold", button=PointerButton.LEFT, x=x, y=y, inside=True):
+                model = replace(
+                    burst(model, (x, y), count=4), holding=True, hover=(x, y)
+                )
+            case Pointer(kind="release", button=PointerButton.LEFT):
+                model = replace(model, holding=False)
+            case Pointer(kind="click", button=PointerButton.RIGHT) | Key("c", "down"):
+                model = replace(model, sparks=())
+            case Pointer(kind="hover", x=x, y=y):
+                model = replace(model, hover=(x, y))
+            case Pointer(kind="leave"):
+                model = replace(model, hover=None)
+            case GridResized(previous=(old_cols, old_rows), cols=cols, rows=rows):
+
+                def scaled(point: tuple[float, float]) -> tuple[float, float]:
+                    return point[0] * cols / old_cols, point[1] * rows / old_rows
+
+                # Rescale the existing sparks so a density change preserves the
+                # fire the viewer has already built up.
+                sparks = tuple(
+                    replace(
+                        p,
+                        origin=scaled(p.origin),
+                        velocity=scaled(p.velocity),
+                        acceleration=scaled(p.acceleration),
+                    )
+                    for p in model.sparks
+                )
+                model = replace(
+                    model,
+                    source=(cols // 2, rows * 0.68),
+                    sparks=sparks,
+                    hover=None,
+                    holding=False,
+                )
         return Transition(model)
 
+    @override
     def view(self, model: Model, ctx: Context) -> tuple[Layer, ...]:
         night, lamp, light = ctx.frame(), ctx.frame(), ctx.frame()
         night.bg[:] = NIGHT
@@ -95,6 +149,8 @@ class Embers(Scene[Model]):
             fill=True,
         )
         light.put(round(x), round(y), Ink("@", GOLD))
+        if model.hover is not None:
+            light.put(*model.hover, Ink("+", COPPER, fg_alpha=0.34))
         draw_particles(light, model.sparks, model.time)
         label(lamp, 2, 1, "EMBER / LANTERN", Ink(fg=PALE))
         label(lamp, 2, ctx.rows - 2, "CLICK TO SCATTER SPARKS", Ink(fg=COOL))
