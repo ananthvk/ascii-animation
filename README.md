@@ -81,6 +81,18 @@ produces a 3.5-second video. Play it on repeat in your video player or use it
 as a looping background. Use `--loop-ease cut` or `--loop-fade 0` to keep the
 full duration, for example when a scene is already periodic.
 
+## Lotus Pond
+
+Watch a quiet monsoon morning from a fixed view across the pond. Lotus plants
+sway and collect rain, and the reflected pavilion and lantern shimmer behind
+the drifting petals. The scene repeats naturally every 24 seconds.
+
+```sh
+uv run ascii-animation --no-hud view lotus_pond
+NON_INTERACTIVE=1 uv run ascii-animation export lotus_pond --duration 24 \
+  --fps 30 --loop --loop-ease cut -o lotus-pond.mp4
+```
+
 ## Convert an image
 
 ```sh

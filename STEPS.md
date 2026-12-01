@@ -192,3 +192,10 @@ This checklist is the continuation point for implementation. Update it as work l
 - Inspected a six-timestamp contact sheet plus a full-size PNG and text dump from a diagnostic scene. The scene exercises grouped transforms, a feathered reveal, and typewriter text with animated color.
 - Exported the diagnostic scene to MP4. FFprobe reported 960 × 480 and 108 frames at 30 FPS.
 - Verified that a scene outside the checkout passes strict typing against the public API. All 59 tests and repository checks passed.
+
+## Bundled scene: Lotus Pond
+
+- [x] Build a stationary monsoon pond with animated lotus plants, seeded rain,
+  water ripples and reflections, and drifting mist.
+- [x] Refine the scene across three passes of headless PNG, text, and contact
+  sheet review. Verify the 24-second loop and export it at 30 FPS.
