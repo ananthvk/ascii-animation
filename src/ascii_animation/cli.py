@@ -1,0 +1,125 @@
+"""Command-line interface for viewing, inspecting and exporting scenes."""
+
+import math
+from pathlib import Path
+from typing import Annotated, Literal, cast
+
+import structlog
+import typer
+from pydantic import ValidationError
+
+from .discovery import discover, load_scene
+from .frame import DEFAULT_RAMP
+from .runtime import Runtime
+from .settings import (
+    DEFAULT_COLS,
+    DEFAULT_FPS,
+    DEFAULT_HEIGHT,
+    DEFAULT_ROWS,
+    DEFAULT_WIDTH,
+    Settings,
+)
+
+app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+
+@app.callback()
+def configure(
+    ctx: typer.Context,
+    directory: Annotated[Path, typer.Option("--scenes", envvar="ASCII_SCENES")] = Path(
+        "scenes"
+    ),
+    width: Annotated[int, typer.Option(envvar="ASCII_WIDTH")] = DEFAULT_WIDTH,
+    height: Annotated[int, typer.Option(envvar="ASCII_HEIGHT")] = DEFAULT_HEIGHT,
+    cols: Annotated[int, typer.Option(envvar="ASCII_COLS")] = DEFAULT_COLS,
+    rows: Annotated[int, typer.Option(envvar="ASCII_ROWS")] = DEFAULT_ROWS,
+    fps: Annotated[int, typer.Option(envvar="ASCII_FPS")] = DEFAULT_FPS,
+    seed: Annotated[int, typer.Option(envvar="ASCII_SEED")] = 0,
+    ramp: Annotated[str, typer.Option(envvar="ASCII_RAMP")] = DEFAULT_RAMP,
+    font: Annotated[str, typer.Option(envvar="ASCII_FONT")] = "monospace",
+    color: Annotated[
+        bool, typer.Option("--color/--monochrome", envvar="ASCII_COLOR")
+    ] = True,
+    log_format: Annotated[
+        Literal["json", "text"], typer.Option(envvar="ASCII_LOG_FORMAT")
+    ] = "json",
+) -> None:
+    try:
+        ctx.obj = Settings(
+            directory=directory,
+            width=width,
+            height=height,
+            cols=cols,
+            rows=rows,
+            fps=fps,
+            seed=seed,
+            ramp=ramp,
+            font=font,
+            color=color,
+            log_format=log_format,
+        )
+    except ValidationError as error:
+        raise typer.BadParameter(str(error)) from error
+    renderer = (
+        structlog.processors.JSONRenderer()
+        if log_format == "json"
+        else structlog.dev.ConsoleRenderer(colors=False)
+    )
+    structlog.configure(
+        processors=[structlog.processors.add_log_level, renderer],
+        logger_factory=structlog.PrintLoggerFactory(
+            file=typer.get_text_stream("stderr")
+        ),
+    )
+
+
+def _scene(settings: Settings, name: str) -> Runtime[object]:
+    matches = discover(settings.directory)
+    try:
+        if name not in matches:
+            raise ValueError(
+                f"Unknown scene {name!r}. Available: {', '.join(matches) or '(none)'}"
+            )
+        return Runtime(load_scene(matches[name]), settings.context())
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+
+
+@app.command("list")
+def list_scenes(ctx: typer.Context) -> None:
+    """List available scene names."""
+    for name in discover(cast(Settings, ctx.obj).directory):
+        typer.echo(name)
+
+
+@app.command()
+def inspect(
+    ctx: typer.Context,
+    scene: Annotated[str, typer.Argument(envvar="ASCII_SCENE")],
+    at: Annotated[float | None, typer.Option(envvar="ASCII_AT", min=0)] = None,
+    frame_number: Annotated[
+        int | None, typer.Option("--frame", envvar="ASCII_FRAME", min=0)
+    ] = None,
+    png: Annotated[Path | None, typer.Option(envvar="ASCII_PNG")] = None,
+    text: Annotated[Path | None, typer.Option(envvar="ASCII_TEXT")] = None,
+) -> None:
+    """Dump a scene at a time or a zero-based output frame number."""
+    if at is not None and frame_number is not None:
+        raise typer.BadParameter("Choose either --at or --frame")
+    settings = cast(Settings, ctx.obj)
+    seconds = at if at is not None else (frame_number or 0) / settings.fps
+    if not math.isfinite(seconds):
+        raise typer.BadParameter("Time must be finite")
+    runtime = _scene(settings, scene)
+    runtime.advance(seconds)
+    frame = runtime.frame()
+    if png is not None:
+        settings.rasterizer().save_png(frame, png)
+    if text is not None:
+        text.write_text(frame.text() + "\n", encoding="utf-8")
+    elif png is None:
+        typer.echo(frame.text())
+
+
+if __name__ == "__main__":
+    app()

@@ -1,0 +1,155 @@
+"""Rasterize 2D geometry in cell coordinates with the origin at top left."""
+
+import math
+from collections.abc import Callable, Sequence
+
+from .frame import Frame, Ink
+
+type Point = tuple[float, float]
+
+
+def _stroke(dx: float, dy: float) -> str:
+    if abs(dx) >= 2 * abs(dy):
+        return "-"
+    if abs(dy) >= 2 * abs(dx):
+        return "|"
+    return "\\" if dx * dy > 0 else "/"
+
+
+def line(
+    frame: Frame, start: Point, end: Point, ink: Ink, *, directional: bool = False
+) -> None:
+    """Draw a connected segment, interpolating along its dominant axis."""
+    x, y = map(round, start)
+    end_x, end_y = map(round, end)
+    dx, dy = end_x - x, end_y - y
+    steps = max(abs(dx), abs(dy))
+    slope_x, slope_y = end[0] - start[0], end[1] - start[1]
+    glyph = _stroke(slope_x, slope_y) if directional and steps else ink.glyph
+    if abs(dx) >= abs(dy):
+        origin, direction, extent = x, dx, frame.cols
+    else:
+        origin, direction, extent = y, dy, frame.rows
+    if direction >= 0:
+        first, last = -origin, extent - 1 - origin
+    else:
+        first, last = origin - extent + 1, origin
+    for step in range(max(0, first), min(steps, last) + 1):
+        t = step / steps if steps else 0.0
+        frame.put(round(x + t * dx), round(y + t * dy), ink, glyph)
+
+
+def polyline(
+    frame: Frame, points: Sequence[Point], ink: Ink, *, directional: bool = False
+) -> None:
+    for start, end in zip(points, points[1:], strict=False):
+        if tuple(map(round, start)) != tuple(map(round, end)):
+            line(frame, start, end, ink, directional=directional)
+    if points and all(
+        tuple(map(round, p)) == tuple(map(round, points[0])) for p in points
+    ):
+        x, y = points[0]
+        frame.put(round(x), round(y), ink)
+
+
+def curve(
+    frame: Frame,
+    path: Callable[[float], Point],
+    ink: Ink,
+    *,
+    samples: int = 64,
+    start: float = 0,
+    end: float = 1,
+    directional: bool = False,
+) -> None:
+    if samples < 2:
+        raise ValueError("A curve needs at least two samples")
+    points = [path(start + (end - start) * i / (samples - 1)) for i in range(samples)]
+    polyline(frame, points, ink, directional=directional)
+
+
+def bezier(
+    frame: Frame,
+    points: Sequence[Point],
+    ink: Ink,
+    *,
+    samples: int = 64,
+    end: float = 1,
+    directional: bool = False,
+) -> None:
+    """Draw a quadratic or cubic Bezier via de Casteljau interpolation."""
+    if len(points) not in (3, 4):
+        raise ValueError("A Bezier needs three or four control points")
+
+    def evaluate(t: float) -> Point:
+        working = list(points)
+        while len(working) > 1:
+            working = [
+                (x + (nx - x) * t, y + (ny - y) * t)
+                for (x, y), (nx, ny) in zip(working, working[1:], strict=False)
+            ]
+        return working[0]
+
+    curve(frame, evaluate, ink, samples=samples, end=end, directional=directional)
+
+
+def polygon(
+    frame: Frame,
+    points: Sequence[Point],
+    ink: Ink,
+    *,
+    fill: bool = False,
+    directional: bool = False,
+) -> None:
+    if len(points) < 3:
+        raise ValueError("A polygon needs at least three points")
+    closed = [*points, points[0]]
+    if fill:
+        edges = list(zip(closed, closed[1:], strict=False))
+        min_y = max(0, math.ceil(min(y for _, y in points)))
+        max_y = min(frame.rows, math.ceil(max(y for _, y in points)))
+        for y in range(min_y, max_y):
+            crossings = sorted(
+                x + (y - a) * (nx - x) / (b - a)
+                for (x, a), (nx, b) in edges
+                if min(a, b) <= y < max(a, b)
+            )
+            for left, right in zip(crossings[::2], crossings[1::2], strict=False):
+                for x in range(
+                    max(0, math.ceil(left)), min(frame.cols, math.ceil(right))
+                ):
+                    frame.put(x, y, ink)
+    polyline(frame, closed, ink, directional=directional)
+
+
+def rectangle(
+    frame: Frame, start: Point, end: Point, ink: Ink, *, fill: bool = False
+) -> None:
+    x, y = start
+    nx, ny = end
+    polygon(frame, [start, (nx, y), end, (x, ny)], ink, fill=fill)
+
+
+def ellipse(
+    frame: Frame, center: Point, radii: Point, ink: Ink, *, fill: bool = False
+) -> None:
+    x, y = center
+    rx, ry = radii
+    if min(rx, ry) < 0:
+        raise ValueError("Ellipse radii must be nonnegative")
+    samples = max(8, math.ceil(math.tau * max(rx, ry)))
+    angles = (math.tau * i / samples for i in range(samples))
+    points = [(x + rx * math.cos(a), y + ry * math.sin(a)) for a in angles]
+    polygon(frame, points, ink, fill=fill)
+
+
+def circle(
+    frame: Frame, center: Point, radius: float, ink: Ink, *, fill: bool = False
+) -> None:
+    ellipse(frame, center, (radius, radius), ink, fill=fill)
+
+
+def label(frame: Frame, x: int, y: int, text: str, ink: Ink) -> None:
+    for offset, glyph in enumerate(text):
+        if glyph != " ":
+            frame.put(x + offset, y, ink, glyph)

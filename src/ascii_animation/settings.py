@@ -1,0 +1,65 @@
+from pathlib import Path
+from typing import Literal, Self
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    PositiveInt,
+    field_validator,
+    model_validator,
+)
+
+from .frame import DEFAULT_RAMP
+from .raster import Rasterizer
+from .runtime import Context
+
+DEFAULT_WIDTH = 960
+DEFAULT_HEIGHT = 540
+DEFAULT_COLS = 80
+DEFAULT_ROWS = 30
+DEFAULT_FPS = 30
+DEFAULT_DURATION = 4.0
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    directory: Path = Path("scenes")
+    width: PositiveInt = DEFAULT_WIDTH
+    height: PositiveInt = DEFAULT_HEIGHT
+    cols: PositiveInt = DEFAULT_COLS
+    rows: PositiveInt = DEFAULT_ROWS
+    fps: PositiveInt = DEFAULT_FPS
+    seed: int = 0
+    ramp: str = DEFAULT_RAMP
+    font: str = "monospace"
+    color: bool = True
+    log_format: Literal["json", "text"] = "json"
+
+    @field_validator("ramp")
+    @classmethod
+    def validate_ramp(cls, value: str) -> str:
+        if not value or not value.isprintable():
+            raise ValueError("Glyph ramp must contain printable characters")
+        return value
+
+    @model_validator(mode="after")
+    def validate_grid(self) -> Self:
+        if self.width < self.cols or self.height < self.rows:
+            raise ValueError("Pixel dimensions must fit the cell grid")
+        return self
+
+    def context(self) -> Context:
+        return Context(self.cols, self.rows, self.seed, self.ramp)
+
+    def rasterizer(
+        self, width: int | None = None, height: int | None = None
+    ) -> Rasterizer:
+        return Rasterizer(
+            self.width if width is None else width,
+            self.height if height is None else height,
+            self.cols,
+            self.rows,
+            font=self.font,
+            color=self.color,
+        )

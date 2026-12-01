@@ -13,11 +13,11 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 2: Drawing and inspectable sample scene
 
-- [ ] Implement reusable line, polyline, sampled parametric curve, quadratic/cubic Bezier, circle/ellipse, rectangle, and polygon rasterization APIs as needed for the sample.
-- [ ] Map line direction and style to ASCII glyphs while preserving per-cell styling; use the configurable default glyph ramp where density mapping applies.
-- [ ] Add a discoverable `scenes/` sine-wave scene authored only against the public framework API.
-- [ ] Add frame-to-text and frame-to-image inspection commands, including an explicit timestamp/frame selector.
-- [ ] Render representative sample timestamps; inspect both text and images, correct glyph mapping/layout/colors, and repeat until output is legible.
+- [x] Implement reusable line, polyline, sampled parametric curve, quadratic/cubic Bezier, circle/ellipse, rectangle, and polygon rasterization APIs as needed for the sample.
+- [x] Map line direction and style to ASCII glyphs while preserving per-cell styling; use the configurable default glyph ramp where density mapping applies.
+- [x] Add a discoverable `scenes/` sine-wave scene authored only against the public framework API.
+- [x] Add frame-to-text and frame-to-image inspection commands, including an explicit timestamp/frame selector.
+- [x] Render representative sample timestamps; inspect both text and images, correct glyph mapping/layout/colors, and repeat until output is legible.
 
 ## Milestone 3: Display and export
 
