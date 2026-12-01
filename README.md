@@ -18,13 +18,16 @@ frame inspection work without the encoder.
 uv run ascii-animation view embers --export-width 1280 --export-height 720
 uv run ascii-animation inspect sine_wave --at 2.2 --png frame.png --text frame.txt
 uv run ascii-animation --fps 60 inspect embers --frame 144
+uv run ascii-animation contact-sheet moon_drift --at 0 --at 2 --at 4 -o poses.png
 uv run ascii-animation --width 1280 --height 720 --cols 100 --rows 38 \
   --fps 30 export sine_wave --duration 4 --output wave.mp4
 ```
 
 Put shared settings such as `--fps` before the subcommand. Inspect without output
 paths to print plain text. `--at` takes seconds and `--frame` counts from zero at the
-configured output FPS. Export renders from scene load at the requested FPS and
+configured output FPS. Contact sheets accept repeatable `--at` or `--frame`
+options and save labeled thumbnails. Set `--columns` or `--tile-width` to
+adjust the layout. Export renders from scene load at the requested FPS and
 uses a 60 Hz simulation clock by default. The MP4 uses even pixel dimensions and rounds the
 frame count up when duration falls between frames. Create the destination
 directory first. Use `--overwrite` to replace an existing MP4.
@@ -163,7 +166,8 @@ demonstrates this pattern. Legacy single-file scenes still load by stem.
   field with optional dithering. Interference draws a pure 2D wave this way,
   using `Layout.mesh` and a `Gradient`.
 - Use named RGBA colors from `ascii_animation.colors` and their HSL/HSV
-  transforms to set a palette. Use `Sprite`, `Timeline`, `Camera2D`,
+  transforms to set a palette. Use `Clip` to compose motion, `Object2D` for
+  grouped textures, and `Mask` for reveals. Use `Sprite`, `Timeline`, `Camera2D`,
   `PerspectiveCamera`, and `DepthBuffer` for reusable scene behavior.
 - Apply effects with `Layer(frame, effects=(Glow(),))`. Effects run in order
   before a layer is composited. Use `channels="foreground"`, `"background"`,

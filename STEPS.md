@@ -182,7 +182,13 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 18: Reveals and headless visual review
 
-- [ ] Add custom, circle, and rectangle layer masks with optional feathering.
-- [ ] Add stable text reveals, wrapping, and gradient ink.
-- [ ] Add a headless contact sheet command and exercise the helpers in an authoring example.
-- [ ] Update public docs, author guidance, and the plan. Inspect representative output and run code checks.
+- [x] Add custom, circle, and rectangle layer masks with optional feathering.
+- [x] Add stable text reveals, wrapping, and gradient ink.
+- [x] Add a headless contact sheet command and exercise the helpers in an authoring example.
+- [x] Update public docs, author guidance, and the plan. Inspect representative output and run code checks.
+
+### Verification
+
+- Inspected a six-timestamp contact sheet plus a full-size PNG and text dump from a diagnostic scene. The scene exercises grouped transforms, a feathered reveal, and typewriter text with animated color.
+- Exported the diagnostic scene to MP4. FFprobe reported 960 × 480 and 108 frames at 30 FPS.
+- Verified that a scene outside the checkout passes strict typing against the public API. All 59 tests and repository checks passed.

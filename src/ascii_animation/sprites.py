@@ -6,6 +6,7 @@ from textwrap import dedent
 from types import MappingProxyType
 
 from .frame import DEFAULT_GLYPH_SIZE, Frame, GlyphSize, Ink
+from .textures import Texture
 
 _DEFAULT_INK = Ink()
 _MIRROR = str.maketrans("/\\()[]{}<>", "\\/)(][}{><")
@@ -52,6 +53,12 @@ class Sprite:
     def cols(self) -> int:
         """Return the padded width in logical tile cells."""
         return len(self.rows[0])
+
+    def as_texture(self, *, ink: Ink = _DEFAULT_INK) -> Texture:
+        """Bake this tile and palette once for transformed object drawing."""
+        frame = Frame(self.cols, len(self.rows))
+        self.stamp(frame, 0, 0, ink=ink)
+        return Texture(frame)
 
     def stamp(
         self,

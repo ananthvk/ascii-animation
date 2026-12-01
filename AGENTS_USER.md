@@ -20,8 +20,8 @@ conventions live in [AGENTS.md](AGENTS.md).
    Validate its own `--scene-option key=value` values in `configure`.
    Supply `help(model)` to document interactive controls.
 5. Inspect representative timestamps as PNG and text before calling the
-   scene done. Use enough cells to resolve fine shapes and enough physical
-   pixels to make the resulting glyphs readable.
+   scene done. Use a contact sheet to compare timing and framing. Use enough
+   cells for fine shapes and enough pixels to keep glyphs readable.
 
 ```sh
 cp -R scenes/_template scenes/my_scene
@@ -29,6 +29,8 @@ uv run ascii-animation list
 NON_INTERACTIVE=1 uv run ascii-animation inspect my_scene --at 0.5
 NON_INTERACTIVE=1 uv run ascii-animation inspect interference --at 0.72 \
   --png frame.png --text frame.txt
+NON_INTERACTIVE=1 uv run ascii-animation contact-sheet interference \
+  --at 0 --at 0.5 --at 1 -o beats.png
 NON_INTERACTIVE=1 uv run ascii-animation --tick-rate 120 \
   export interference --fps 60 --duration 4 --loop --loop-ease cut -o waves.mp4
 uv run ascii-animation view interference
@@ -36,7 +38,7 @@ uv run ascii-animation view interference
 
 Put shared options before the subcommand. Set `NON_INTERACTIVE=1` for agent
 runs that should never open a window. Use `--events input.json` in
-`inspect` or `export` to replay pointer and keyboard messages. Write a few
+`inspect`, `contact-sheet`, or `export` to replay pointer and keyboard messages. Write a few
 diagnostic frames to an ignored local output location as you refine the scene.
 
 ## Choose the smallest useful drawing API
@@ -50,7 +52,9 @@ diagnostic frames to an ignored local output location as you refine the scene.
 | Sparks, rain, dust | `Particle`, `draw_particles()`, and `ctx.random` |
 | Phase changes, reveals, camera paths | `progress()`, `Timeline`, and `periodic_between()` |
 | Chained or simultaneous motion | `tween()`, `hold()`, `Clip`, and `parallel()` |
-| Rotate, scale, or move several textures together | `Object2D`, `Transform2D`, and `draw_object()` |
+| Rotate, scale, or move several textures together | `Object2D`, `Transform2D`, and `draw_object()`. Bake hand-written tiles with `Sprite.as_texture()` during setup. |
+| Wipe, radial reveal, or dissolve | Animate a `Mask` on the target layer. Reuse keyed thresholds across dissolve frames. |
+| Typewriter captions and titles | `styled_text(reveal=..., wrap=True, width=...)` with optional `TextStyle.gradient` |
 | Pan, zoom, rotation, or perspective points | `Camera2D`, `PerspectiveCamera`, `DepthBuffer` |
 | Color and effects | `ascii_animation.colors` and `ascii_animation.effects` |
 

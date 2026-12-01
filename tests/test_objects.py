@@ -7,6 +7,7 @@ from ascii_animation import (
     Ink,
     Layout,
     Object2D,
+    Sprite,
     Texture,
     Transform2D,
     draw_object,
@@ -45,3 +46,11 @@ def test_pivot_and_layout_are_independent() -> None:
         layout=Layout(6, 4, 3, 2),
     )
     assert target.text().splitlines()[:2] == ["  XX  ", "  XX  "]
+
+
+def test_sprite_texture_preserves_transparency_and_palette() -> None:
+    """Baking a sprite keeps its transparent cells and resolved glyph styles."""
+    sprite = Sprite.from_text("A B", palette={"B": Ink("!", fg_alpha=0.25)})
+    frame = sprite.as_texture().frame()
+    assert frame.text() == "A !"
+    assert frame.fa.tolist() == pytest.approx([1, 0, 0.25])

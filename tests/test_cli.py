@@ -98,3 +98,73 @@ def test_headless_asciify_writes_png_alpha_text_and_ansi(tmp_path: Path) -> None
         assert decoded.size == (32, 16)
         assert decoded.getpixel((1, 1)) == (255, 127, 8, 128)
         assert decoded.getpixel((31, 1)) == (0, 0, 0, 0)
+
+
+def test_contact_sheet_preserves_order_and_scripted_input(tmp_path: Path) -> None:
+    """A sheet replays events once and matches an independently inspected tile."""
+    from PIL import Image, ImageChops
+
+    (tmp_path / "sample.py").write_text(
+        """from ascii_animation import Scene, Layer, Pointer, Transition
+from ascii_animation.colors import BLACK, WHITE
+class Example(Scene):
+    def init(self, ctx):
+        return False
+    def update(self, model, msg):
+        return Transition(model or isinstance(msg, Pointer))
+    def view(self, model, ctx):
+        frame = ctx.frame()
+        frame.fill_background(WHITE if model else BLACK)
+        return (Layer(frame),)
+def create_scene():
+    return Example()
+""",
+        encoding="utf-8",
+    )
+    events = tmp_path / "events.json"
+    events.write_text(
+        '[{"type":"pointer","at":0.1,"kind":"click","x":0,"y":0,"button":1}]',
+        encoding="utf-8",
+    )
+    sheet, single = (tmp_path / name for name in ("sheet.png", "single.png"))
+    prefix = ["--scenes", str(tmp_path), "--width", "80", "--height", "40"]
+    runner = CliRunner()
+    env = {"NON_INTERACTIVE": "1", "ASCII_FPS": "10", "ASCII_FRAME": "2 0 2"}
+    result = runner.invoke(
+        app,
+        prefix
+        + [
+            "contact-sheet",
+            "sample",
+            "--tile-width",
+            "80",
+            "--events",
+            str(events),
+            "-o",
+            str(sheet),
+        ],
+        env=env,
+    )
+    assert result.exit_code == 0, result.output
+    result = runner.invoke(
+        app,
+        prefix
+        + [
+            "inspect",
+            "sample",
+            "--at",
+            "0.2",
+            "--events",
+            str(events),
+            "--png",
+            str(single),
+        ],
+        env={"NON_INTERACTIVE": "1"},
+    )
+    assert result.exit_code == 0, result.output
+    with Image.open(sheet) as tiles, Image.open(single) as frame:
+        assert tiles.width == 240
+        for x in (0, 160):
+            tile = tiles.crop((x, 0, x + 80, 40))
+            assert ImageChops.difference(tile, frame).getbbox() is None
+        assert tiles.getpixel((120, 20)) == (0, 0, 0)

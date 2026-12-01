@@ -205,6 +205,10 @@ custom effects reproducible when their view runs at a different rate.
 | `GridResized`, `ViewportResized`, `DrawingOptionsChanged` | Changes to logical size, art viewport pixels, and smoothing. |
 | `Transition[M]`, `InputEnabled` | Next model plus commands. `InputEnabled` gates pointer and keyboard input. |
 | `Ink`, `RGB`, `Floats` | Per-cell glyph and styling, RGB byte tuple, and float32 array alias used by alpha planes. |
+| `Clip[T]`, `Timeline[T]`, `Keyframe[T]` | Pure composable motion, ordered tracks, and timed values with outgoing easing. |
+| `Object2D`, `Transform2D` | Texture tree nodes, and local position, scale, clockwise angle in degrees, and pivot. |
+| `Mask` | Immutable cell coverage field for layer clips and reveals. |
+| `GlyphSize`, `TextStyle` | Sized glyph anchors and optional text box layout, ink, border, and horizontal gradient. |
 | `Frame`, `Layer`, `Blend`, `FrameEffect` | Mutable cell buffer, ordered layer, `over` or `add` color rule, and same-grid callable contract. `Frame.copy` copies planes, `text` reads glyphs and `nbytes` counts array storage. |
 | `Point`, `GlyphCycle`, `Particle` | Floating point cell coordinate, time-based character sequence, and particle with origin, velocity, acceleration, birth, lifetime and ink. |
 | `Glow`, `Blur`, `Haze`, `Trail`, `Ripple`, `Glitter` | Optional layer transforms. Their units and behavior are in the effects table. |
@@ -662,7 +666,7 @@ next clip supplies the value.
 Each child inherits its parent's transform and effective opacity. The
 transform scales about its pivot, rotates clockwise in screen coordinates,
 then translates. A texture occupies its original grid dimensions in local
-units. Rotation moves character cells while glyphs remain upright. Pass
+units. Use `Sprite.as_texture()` during setup to bake an authored glyph tile. Rotation moves character cells while glyphs remain upright. Pass
 `ctx.layout()` to `draw_object()` for stable design-space placement when the
 grid changes. `Transform2D.apply()` maps a point to parent coordinates, and
 `Transform2D.mix()` can interpolate full turns.
@@ -702,3 +706,88 @@ draw_object(
 
 The same `tween()` API accepts `lerp` for scalar channels such as opacity,
 or `Color.mix` for RGBA.
+
+## Masks and wipes
+
+Apply `Mask(coverage)` as a layer effect. Coverage is a finite
+`(rows, cols)` field in the range 0–1. It multiplies both foreground
+and background alpha and leaves the source frame available for reuse.
+`Mask.circle()` and `Mask.rectangle()` describe shapes in cell coordinates.
+Their `feather` is the width of the soft edge centered on the boundary,
+in cell units. `coverage()` returns a read-only field, and `inverted()`
+swaps the visible and hidden portions. For oversized text, the mask
+samples coverage at the glyph anchor and applies it to the whole glyph.
+
+```python
+from ascii_animation import Layer, Mask
+
+# Inside view, with a prepared foreground, center, and sampled radius in cells
+mask = Mask.circle(ctx.cols, ctx.rows, center, radius, feather=2)
+layers = (Layer(background), Layer(foreground, effects=(mask,)))
+```
+
+Animate the circle radius for a radial reveal or move a rectangle edge for
+a wipe. For a dissolve, make a stable threshold field using the scene's seed,
+then reveal cells as progress crosses their thresholds. Keep backgrounds and
+elements that should stay visible on separate layers.
+
+```python
+from ascii_animation import Mask
+
+# Keep thresholds stable for the duration and grid of the transition
+thresholds = ctx.random.numpy("dissolve").random((ctx.rows, ctx.cols))
+mask = Mask(thresholds < fraction)
+```
+
+## Typewriter text and gradients
+
+`styled_text(reveal=n)` displays the first `n` characters of the laid-out
+text. Spaces count toward the reveal and line breaks carry no delay.
+The full layout, background, and border determine placement from the
+first frame. Set `wrap=True` with a `width` in cells to wrap text in that
+width, accounting for padding, border, and glyph size. Without wrapping,
+`width` sets a minimum box width. `TextStyle.gradient` samples horizontally
+across the box interior and multiplies its stop alpha by the text ink alpha.
+
+```python
+from ascii_animation import Gradient, TextStyle, styled_text, tween
+from ascii_animation.colors import CYAN, GOLD
+from ascii_animation.timeline import lerp
+
+caption = "The lights of the city come on."
+letters = tween(0.0, float(len(caption)), 1.6, lerp)
+style = TextStyle(
+    align="center",
+    padding=1,
+    gradient=Gradient.from_colors(CYAN, GOLD),
+)
+# Inside view, where seconds is elapsed scene time
+styled_text(
+    frame,
+    2,
+    2,
+    caption,
+    style,
+    width=24,
+    wrap=True,
+    reveal=int(letters.sample(seconds)),
+)
+```
+
+## Headless contact sheets
+
+Use `contact-sheet` to compare several frames with the same seed, settings,
+and scripted input. Repeat `--at` for scene seconds, or `--frame` for
+zero-based frame numbers at the configured output FPS. The command renders
+in one chronological simulation pass and displays tiles in the order
+requested. It uses the configured raster size before downscaling thumbnails.
+Use `inspect` to see any tile at its original pixel size and read its text.
+
+```sh
+NON_INTERACTIVE=1 uv run ascii-animation --fps 30 contact-sheet moon_drift \
+  --frame 0 --frame 60 --frame 120 --columns 3 --tile-width 480 -o poses.png
+```
+
+Set `ASCII_SHEET_COLUMNS` and `ASCII_SHEET_TILE_WIDTH` to change the sheet
+layout defaults. `ASCII_AT` and `ASCII_FRAME` take space-separated values
+for this command, and `ASCII_EVENTS` supplies a scripted input file.

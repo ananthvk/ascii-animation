@@ -12,6 +12,12 @@ from pydantic import ValidationError
 from .discovery import discover, load_scene
 from .frame import DEFAULT_RAMP
 from .image_cli import asciify
+from .inspection import (
+    DEFAULT_SHEET_COLUMNS,
+    DEFAULT_TILE_WIDTH,
+    sample_frames,
+    save_contact_sheet,
+)
 from .looping import DEFAULT_FADE_SECONDS, LoopSeam, Sample, loop_frames
 from .raster import DEFAULT_GLYPH_MIN_PX
 from .runtime import TICKS_PER_SECOND, Runtime, Scene
@@ -225,28 +231,64 @@ def inspect(
         script, settings = _resolve(
             config, discover(config.settings.directory), scene, ctx, {}
         )
-        runtime = _runtime(script, settings)
-    except ValueError as error:
-        raise typer.BadParameter(str(error)) from error
-    seconds = at if at is not None else (frame_number or 0) / settings.fps
-    if not math.isfinite(seconds):
-        raise typer.BadParameter("Time must be finite")
-    try:
-        for event in load_inputs(events) if events is not None else ():
-            if event.seconds > seconds:
-                break
-            runtime.advance(event.seconds)
-            runtime.send(event.message)
+        seconds = at if at is not None else (frame_number or 0) / settings.fps
+        if not math.isfinite(seconds):
+            raise ValueError("Time must be finite")
+        inputs = load_inputs(events) if events is not None else ()
+        _, frame = next(sample_frames(_runtime(script, settings), (seconds,), inputs))
+        if png is not None:
+            settings.rasterizer().save_png(frame, png)
+        if text is not None:
+            text.write_text(frame.text() + "\n", encoding="utf-8")
+        elif png is None:
+            typer.echo(frame.text())
     except (OSError, ValueError) as error:
         raise typer.BadParameter(str(error)) from error
-    runtime.advance(seconds)
-    frame = runtime.frame()
-    if png is not None:
-        settings.rasterizer().save_png(frame, png)
-    if text is not None:
-        text.write_text(frame.text() + "\n", encoding="utf-8")
-    elif png is None:
-        typer.echo(frame.text())
+
+
+@app.command()
+def contact_sheet(
+    ctx: typer.Context,
+    scene: Annotated[str, typer.Argument(envvar="ASCII_SCENE")],
+    output: Annotated[Path, typer.Option("--output", "-o", envvar="ASCII_OUTPUT")],
+    at: Annotated[
+        list[float] | None,
+        typer.Option(envvar="ASCII_AT", min=0, help="Repeat for multiple times."),
+    ] = None,
+    frame_number: Annotated[
+        list[int] | None,
+        typer.Option("--frame", envvar="ASCII_FRAME", min=0, help="Repeat for frames."),
+    ] = None,
+    columns: Annotated[
+        int, typer.Option(envvar="ASCII_SHEET_COLUMNS", min=1)
+    ] = DEFAULT_SHEET_COLUMNS,
+    tile_width: Annotated[
+        int, typer.Option(envvar="ASCII_SHEET_TILE_WIDTH", min=1)
+    ] = DEFAULT_TILE_WIDTH,
+    events: Annotated[Path | None, typer.Option(envvar="ASCII_EVENTS")] = None,
+) -> None:
+    """Compare scene timestamps side by side in a labeled PNG."""
+    if bool(at) == bool(frame_number):
+        raise typer.BadParameter("Supply --at or --frame at least once")
+    config = cast(CliSettings, ctx.obj)
+    try:
+        script, settings = _resolve(
+            config, discover(config.settings.directory), scene, ctx, {}
+        )
+        times = at or [index / settings.fps for index in frame_number or []]
+        if any(not math.isfinite(seconds) for seconds in times):
+            raise ValueError("Time must be finite")
+        save_contact_sheet(
+            _runtime(script, settings),
+            settings.rasterizer(),
+            times,
+            output,
+            columns=columns,
+            tile_width=tile_width,
+            inputs=load_inputs(events) if events is not None else (),
+        )
+    except (OSError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from error
 
 
 @app.command()
@@ -333,7 +375,8 @@ def view(
     config = cast(CliSettings, ctx.obj)
     if config.settings.non_interactive or non_interactive:
         raise typer.BadParameter(
-            "Viewer disabled in noninteractive mode. Use inspect or export."
+            "Viewer disabled in noninteractive mode. "
+            "Use inspect, contact-sheet, or export."
         )
     scenes = discover(config.settings.directory)
     name = scene if scene is not None else next(iter(scenes), "")

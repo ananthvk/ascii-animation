@@ -253,3 +253,7 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 
 - Use pure clips for delays, sequencing, simultaneous tracks, easing, and repetition. Scene state and the simulation clock remain the authoritative sources for time and interaction.
 - Give texture objects local position, scale, rotation, and pivot. Compose parent and child transforms before rasterizing character cells. Keep object trees optional beside direct drawing and shape primitives.
+- Make rectangle, circle, and custom coverage fields reusable as opt-in layer masks. Animate coverage with clips to build wipes and dissolves. The existing output crossfade controls the repeat seam.
+- Provide typography helpers for progressive reveal, word wrapping, alignment, and horizontal color gradients. Keep animation text and timing in scenes.
+- Use headless contact sheets to compare representative renders at selected times or frame numbers. Keep individual image and text inspection for closer debugging, and share input replays between both inspection tools.
+- Revisit audio, extra glyph modes and calibration, additional transition presets, and raster optimizations when a scene requires them. Use representative profiling results to select rendering optimizations.

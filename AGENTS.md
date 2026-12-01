@@ -30,6 +30,7 @@ package and use the headless commands in the author guide to verify it.
 - Write math fields and individual glyph changes to the logical cell buffers. Use opt-in dithering when mapping brightness to characters; explicit glyphs retain their identity.
 - Keep simulation ticks, viewer presentation, and output frame rate independent. Replay recordings from model checkpoints so presentation delays do not get baked into MP4s. Treat scene model values, shared arrays, and scene instances as immutable across updates. Use `Context.random` to derive seeded streams. Keep event counts and seeds in immutable model state.
 - Allow cell grids to exceed pixel dimensions and keep pointer mapping tied to the actual raster geometry. Use configurable subcell coverage where smooth motion matters, with unchanged glyph identity across positions.
+- Sample reusable animation clips from model time in the view. Keep child transforms local, and use masks as explicit layer effects.
 - Keep authored geometry and particle motion in design units using `Context.layout`. Use explicit cell coordinates for simulations whose behavior depends on the grid. For overlay text, use `TextStyle` and sized glyphs.
 - Resolve config in order from engine defaults to scene defaults, environment, and explicit CLI values. Use `Scene.configure` for typed scene-specific options and `Scene.easing_functions` for named pure curves. Do not start the viewer in noninteractive mode.
 - Use flat contiguous arrays for per-cell storage when suitable. Access them through typed frame abstractions; do not spread array layout assumptions throughout scene code. Benchmark NumPy against simpler alternatives for relevant workloads before cementing low-level details.
@@ -86,6 +87,7 @@ The framework should provide agent-friendly inspection commands/tools that can:
 - dump a selected frame as plain text characters;
 - save the rendered frame as an image;
 - render a chosen frame/time without launching the interactive viewer;
+- compare timestamps or output frame numbers with the headless `contact-sheet` command;
 - optionally create a short diagnostic clip or frame sequence for inspection.
 
 When creating or revising an animation, inspect both the character output and rendered image at representative timestamps, then adjust the scene and inspect again. Save diagnostic renders to a local ignored output location. This visual iteration is a required workflow for scene authoring once the engine tools exist.
