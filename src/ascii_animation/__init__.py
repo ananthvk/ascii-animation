@@ -3,6 +3,7 @@
 from .frame import Frame, FrameEffect, Ink, Layer
 from .runtime import (
     Context,
+    DrawingOptionsChanged,
     GridResized,
     InputEnabled,
     Key,
@@ -27,6 +28,7 @@ __all__ = [
     "PointerButton",
     "GridResized",
     "Context",
+    "DrawingOptionsChanged",
     "Frame",
     "Ink",
     "InputEnabled",

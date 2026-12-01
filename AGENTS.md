@@ -18,9 +18,10 @@ Keep scene definitions as ordinary Python modules/classes. Do not introduce a re
 - Keep simulation, scene view, layer composition, effects, input adaptation, pygame display, recording, and video encoding in separate responsibilities.
 - Make layers ordered and compositing rules explicit. Effects are optional components, not hidden behavior in the renderer.
 - Put reusable 2D rasterization primitives (lines, paths/curves, and shapes) in the graphics layer. Scene scripts provide their own math, geometry, timing, and behavior; do not add scene-specific formulas to core graphics code.
-- Route pygame events through typed scene messages. Keep button gestures, key down/up, grid and viewport resizing, and scene help backend independent. Live scenes keep their model and clock across resizing and run continuously. Clip length belongs to export.
+- Route pygame events through typed scene messages. Keep button gestures, key down/up, grid and viewport resizing, and scene help backend independent. Live scenes keep their model and clock across resizing. Continuous playback is the default. Repeat preview and clip looping are independent controls.
 - Write math fields and individual glyph changes to the logical cell buffers. Use opt-in dithering when mapping brightness to characters; explicit glyphs retain their identity.
-- Make time and random sources controllable so offline frame rendering can be repeatable.
+- Keep simulation ticks, viewer presentation, and output frame rate independent. Replay recordings from model checkpoints so presentation delays do not get baked into MP4s. Treat scene model values, shared arrays, and scene instances as immutable across updates. Use seeded randomness.
+- Allow cell grids to exceed pixel dimensions and keep pointer mapping tied to the actual raster geometry. Use configurable subcell coverage where smooth motion matters, with unchanged glyph identity across positions.
 - Use flat contiguous arrays for per-cell storage when suitable. Access them through typed frame abstractions; do not spread array layout assumptions throughout scene code. Benchmark NumPy against simpler alternatives for relevant workloads before cementing low-level details.
 - Provide a default glyph ramp (`" .:-=+*#@"`) ordered from sparse/light to dense/dark for typical monospace fonts, and allow scenes to override it. Glyph density varies by font; keep raw scene-authored characters independent of luminance mapping.
 - Keep the renderer backend replaceable. Cache glyph surfaces, and introduce a glyph atlas if profiling supports it.
@@ -81,6 +82,6 @@ When creating or revising an animation, inspect both the character output and re
 
 ## Documentation and privacy
 
-- Update the README and relevant docs when changing user-facing commands or public APIs.
+- Update the README for commands, PLAN.md for design decisions, and DOCS.md for supported types, options, and authoring contracts.
 - Keep this guide focused on this repository's intended architecture and workflow.
 - Do not add local reference material, its paths, or its project names to tracked documentation or source files.

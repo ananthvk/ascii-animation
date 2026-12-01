@@ -1,6 +1,7 @@
 """Command-line interface for viewing, inspecting and exporting scenes."""
 
 import math
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated, Literal, cast
 
@@ -10,6 +11,8 @@ from pydantic import ValidationError
 
 from .discovery import discover, load_scene
 from .frame import DEFAULT_RAMP
+from .looping import DEFAULT_FADE_SECONDS, Easing, LoopSeam, Sample, loop_frames
+from .raster import DEFAULT_GLYPH_MIN_PX
 from .runtime import TICKS_PER_SECOND, Runtime
 from .settings import (
     DEFAULT_AA_SAMPLES,
@@ -24,9 +27,21 @@ from .settings import (
     Settings,
     default_scene_directory,
 )
-from .video import encode, timed_frames
+from .video import DEFAULT_CRF, DEFAULT_PRESET, encode, timed_frames
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+LoopFlag = Annotated[bool, typer.Option("--loop/--no-loop", envvar="ASCII_LOOP")]
+FadeOption = Annotated[
+    float,
+    typer.Option(
+        "--loop-fade",
+        envvar="ASCII_LOOP_FADE",
+        min=0,
+        help="Seconds of head/tail overlap.",
+    ),
+]
+EasingOption = Annotated[Easing, typer.Option("--loop-ease", envvar="ASCII_LOOP_EASE")]
 
 
 @app.callback()
@@ -53,6 +68,15 @@ def configure(
             help="Subcell samples. Set to zero for classic strokes.",
         ),
     ] = DEFAULT_AA_SAMPLES,
+    glyph_min_px: Annotated[
+        int,
+        typer.Option(
+            envvar="ASCII_GLYPH_MIN_PX",
+            help="Below this cell size, preview uses solid color.",
+        ),
+    ] = DEFAULT_GLYPH_MIN_PX,
+    crf: Annotated[int, typer.Option(envvar="ASCII_CRF")] = DEFAULT_CRF,
+    preset: Annotated[str, typer.Option(envvar="ASCII_PRESET")] = DEFAULT_PRESET,
     grid_step: Annotated[
         float, typer.Option(envvar="ASCII_GRID_STEP")
     ] = DEFAULT_GRID_STEP,
@@ -81,6 +105,9 @@ def configure(
             tick_rate=tick_rate,
             aa_samples=aa_samples,
             grid_step=grid_step,
+            glyph_min_px=glyph_min_px,
+            crf=crf,
+            preset=preset,
             seed=seed,
             ramp=ramp,
             font=font,
@@ -163,18 +190,33 @@ def export(
     ] = DEFAULT_DURATION,
     ffmpeg: Annotated[str, typer.Option(envvar="ASCII_FFMPEG")] = "ffmpeg",
     overwrite: Annotated[bool, typer.Option(envvar="ASCII_OVERWRITE")] = False,
+    loop: LoopFlag = False,
+    loop_fade: FadeOption = DEFAULT_FADE_SECONDS,
+    loop_ease: EasingOption = "sine",
 ) -> None:
     """Render a scene to MP4 at a fixed frame rate."""
     settings = cast(Settings, ctx.obj)
     runtime = _scene(settings, scene)
     try:
+        frames: Iterable[Sample] = timed_frames(runtime, duration, settings.fps)
+        if loop:
+            if not math.isfinite(duration) or duration <= 0:
+                raise ValueError("Duration must be finite and positive")
+            frames = loop_frames(
+                frames,
+                math.ceil(duration * settings.fps),
+                settings.fps,
+                LoopSeam(loop_fade, loop_ease),
+            )
         encode(
-            timed_frames(runtime, duration, settings.fps),
+            frames,
             settings.rasterizer(),
             output,
             settings.fps,
             ffmpeg=ffmpeg,
             overwrite=overwrite,
+            crf=settings.crf,
+            preset=settings.preset,
         )
     except (OSError, ValueError) as error:
         raise typer.BadParameter(str(error)) from error
@@ -195,8 +237,15 @@ def view(
         int | None, typer.Option(envvar="ASCII_EXPORT_HEIGHT")
     ] = None,
     ffmpeg: Annotated[str, typer.Option(envvar="ASCII_FFMPEG")] = "ffmpeg",
+    loop: LoopFlag = False,
+    loop_export: Annotated[
+        bool | None,
+        typer.Option("--loop-export/--no-loop-export", envvar="ASCII_LOOP_EXPORT"),
+    ] = None,
+    loop_fade: FadeOption = DEFAULT_FADE_SECONDS,
+    loop_ease: EasingOption = "sine",
 ) -> None:
-    """Play a scene continuously. Duration applies to Export Scene."""
+    """Play continuously or loop at the clip duration."""
     from .viewer import Playback, Viewer
 
     settings = cast(Settings, ctx.obj)
@@ -216,7 +265,16 @@ def view(
             settings,
             scenes,
             scene,
-            Playback(duration, export_dir, width, height, ffmpeg),
+            Playback(
+                duration,
+                export_dir,
+                width,
+                height,
+                ffmpeg,
+                loop,
+                LoopSeam(loop_fade, loop_ease),
+                loop_export,
+            ),
         ).run()
     except (OSError, ValueError) as error:
         raise typer.BadParameter(str(error)) from error

@@ -1,12 +1,14 @@
 """Shared pygame rasterizer for preview, stills and encoding."""
 
 import os
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
 from .frame import RGB, Frame
+from .looping import Sample
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
@@ -14,7 +16,7 @@ import pygame  # noqa: E402
 
 GLYPH_CACHE_SIZE = 2048
 MIN_FONT_RASTER_PX = 12
-MIN_GLYPH_CELL_PX = 3
+DEFAULT_GLYPH_MIN_PX = 3
 LUMA = (0.2126, 0.7152, 0.0722)
 
 
@@ -28,6 +30,7 @@ class Rasterizer:
         *,
         font: str = "monospace",
         color: bool = True,
+        glyph_min_px: int = DEFAULT_GLYPH_MIN_PX,
     ) -> None:
         if min(width, height, cols, rows) < 1:
             raise ValueError("Pixel and grid dimensions must be positive")
@@ -36,6 +39,7 @@ class Rasterizer:
         self.grid = cols, rows
         self.color = color
         self.font_name = font
+        self.glyph_min_px = glyph_min_px
         # Dense grids are rasterized before downscaling. The preview pixel
         # count should never constrain the scene's logical resolution.
         self.native_size = max(width, cols), max(height, rows)
@@ -50,13 +54,25 @@ class Rasterizer:
     def with_grid(self, cols: int, rows: int) -> Rasterizer:
         if (cols, rows) == self.grid:
             return self
-        return Rasterizer(*self.size, cols, rows, font=self.font_name, color=self.color)
+        return Rasterizer(
+            *self.size,
+            cols,
+            rows,
+            font=self.font_name,
+            color=self.color,
+            glyph_min_px=self.glyph_min_px,
+        )
 
     def with_size(self, width: int, height: int) -> Rasterizer:
         if (width, height) == self.size:
             return self
         return Rasterizer(
-            width, height, *self.grid, font=self.font_name, color=self.color
+            width,
+            height,
+            *self.grid,
+            font=self.font_name,
+            color=self.color,
+            glyph_min_px=self.glyph_min_px,
         )
 
     def cell_at(self, x: int, y: int) -> tuple[int, int, bool]:
@@ -67,7 +83,7 @@ class Rasterizer:
         return col, row, self.content.collidepoint(nx, ny)
 
     def _make_glyph(self, glyph: str, color: RGB, alpha: int) -> pygame.Surface:
-        if min(self.cell_w, self.cell_h) < MIN_GLYPH_CELL_PX:
+        if min(self.cell_w, self.cell_h) < self.glyph_min_px:
             # The glyph strokes are smaller than a pixel here. Preserve the
             # painted cell as color so a dense preview remains legible.
             rendered = pygame.Surface((self.cell_w, self.cell_h))
@@ -122,3 +138,20 @@ class Rasterizer:
 
     def save_png(self, frame: Frame, path: Path) -> None:
         pygame.image.save(self(frame), path)
+
+
+def raster_sample(
+    sample: Sample, raster_for_grid: Callable[[int, int], Rasterizer]
+) -> pygame.Surface:
+    """Blend in pixel space to preserve glyphs from both sides of a seam."""
+    if isinstance(sample, Frame):
+        return raster_for_grid(sample.cols, sample.rows)(sample)
+    if sample.weight <= 0:
+        return raster_sample(sample.outgoing, raster_for_grid)
+    if sample.weight >= 1:
+        return raster_sample(sample.incoming, raster_for_grid)
+    base = raster_sample(sample.outgoing, raster_for_grid)
+    overlay = raster_sample(sample.incoming, raster_for_grid)
+    overlay.set_alpha(round(255 * sample.weight))
+    base.blit(overlay, (0, 0))
+    return base

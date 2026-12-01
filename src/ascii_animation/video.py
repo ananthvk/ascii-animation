@@ -14,11 +14,14 @@ import pygame
 import structlog
 
 from .frame import Frame
-from .raster import Rasterizer
+from .looping import Sample
+from .raster import Rasterizer, raster_sample
 from .runtime import Key, Pointer, Runtime
 
 CODEC = "libx264"
 PIXEL_FORMAT = "yuv420p"
+DEFAULT_CRF = 18
+DEFAULT_PRESET = "medium"
 
 
 @dataclass(frozen=True)
@@ -54,14 +57,18 @@ def timed_frames[M](
 
 
 def encode(
-    frames: Iterable[Frame],
+    frames: Iterable[Sample],
     raster: Rasterizer,
     output: Path,
     fps: int,
     *,
     ffmpeg: str = "ffmpeg",
     overwrite: bool = False,
+    crf: int = DEFAULT_CRF,
+    preset: str = DEFAULT_PRESET,
 ) -> int:
+    if not 0 <= crf <= 51:
+        raise ValueError("x264 quality must be a CRF value from 0 to 51")
     if output.suffix.lower() != ".mp4":
         raise ValueError("Output must have an .mp4 extension")
     if not overwrite and output.exists():
@@ -97,6 +104,10 @@ def encode(
             "-an",
             "-c:v",
             CODEC,
+            "-crf",
+            str(crf),
+            "-preset",
+            preset,
             "-pix_fmt",
             PIXEL_FORMAT,
             "-movflags",
@@ -117,8 +128,8 @@ def encode(
             count = 0
             try:
                 for frame in frames:
-                    renderer = raster_for_grid(frame.cols, frame.rows)
-                    process.stdin.write(pygame.image.tobytes(renderer(frame), "RGB"))
+                    surface = raster_sample(frame, raster_for_grid)
+                    process.stdin.write(pygame.image.tobytes(surface, "RGB"))
                     count += 1
                 process.stdin.close()
             except BrokenPipeError:

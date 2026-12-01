@@ -25,17 +25,22 @@ uv run ascii-animation --width 1280 --height 720 --cols 100 --rows 38 \
 Put shared settings such as `--fps` before the subcommand. Inspect without output
 paths to print plain text. `--at` takes seconds and `--frame` counts from zero at the
 configured output FPS. Export renders from scene load at the requested FPS and
-uses a 60 Hz simulation clock. The MP4 uses even pixel dimensions and rounds the
+uses a 60 Hz simulation clock by default. The MP4 uses even pixel dimensions and rounds the
 frame count up when duration falls between frames. Create the destination
 directory first. Use `--overwrite` to replace an existing MP4.
 
-The viewer runs continuously. On the view command, `--duration` sets clip
-length for **Export scene**. Use **Space** to play or pause, **Home** to restart,
-and **Left/Right** to switch scenes. Press **?** for scene and viewer controls,
-or **Esc** to close help or quit. Use **Grid - / Grid +** or **[ / ]** to change
-ASCII detail while the scene is running. Startup `--cols` and `--rows` set
-exact grid dimensions. `--width` and `--height` set the initial art viewport,
-and the window can be resized.
+The viewer runs continuously by default. **Repeat / L** switches the preview to
+looping playback. **Clip loop** independently applies the seam to exported
+clips and recordings. **Ease** cycles through sine, linear, smoothstep, and
+cut. **AA** toggles subcell smoothing for scenes that use it. Use **Space**
+to play or pause, **Home** to restart, and **Left/Right** to switch scenes.
+Press **?** for controls or **Esc** to close help or quit.
+
+Use **Grid - / Grid +** or **[ / ]** to change the number of ASCII cells.
+For exact grid dimensions, use `--cols` and `--rows`. Use `--width` and
+`--height` for the initial art viewport and resize the window during playback.
+The cell grid can exceed both preview and export pixel dimensions. Tiny
+glyphs then appear as colored cells unless you change `--glyph-min-px`.
 
 In Embers, left click scatters sparks, holding the left button feeds the
 fire, and right click clears the sparks. Use **D** to toggle ground dithering.
@@ -47,13 +52,24 @@ fire, and right click clears the sparks. Use **D** to toggle ground dithering.
 - **Export scene / F9** renders a fresh clip from scene load.
 
 Both export buttons save timestamped clips to `--export-dir`, which defaults to
-the current directory. View accepts separate export pixel dimensions. Recordings
-keep the grid for each frame and share the viewer FPS. The captured cell frames
-are drawn again at export size, leaving out the toolbar. Paused capture time is
-omitted, and missed frames repeat the last visible frame. The toolbar shows
-captured duration and approximate cell buffer size. The first implementation
-encodes synchronously and retains the recording until replaced or the viewer
-closes.
+the current directory. View accepts separate export pixel dimensions. Recording
+keeps the scene state at input and playback changes and renders it again at
+exact `--fps` timestamps. A slow preview does not add duplicate presentation
+frames to the export. Capture pause cuts elapsed capture time. Playback pause
+holds the scene in place and is visible in the clip. Encoding currently
+pauses the viewer until FFmpeg finishes.
+
+```sh
+uv run ascii-animation --preview-fps 60 --fps 60 --tick-rate 120 --aa-samples 4 \
+  view sine_wave --no-loop --loop-export --loop-fade 0.5
+uv run ascii-animation --fps 60 export sine_wave --duration 4 --loop \
+  --loop-fade 0.5 --loop-ease sine --output sine-loop.mp4
+```
+
+A loop overlaps the clip end with its opening. The four-second example
+produces a 3.5-second video. Play it on repeat in your video player or use it
+as a looping background. Use `--loop-ease cut` or `--loop-fade 0` to keep the
+full duration, for example when a scene is already periodic.
 
 ## Configuration
 
@@ -62,11 +78,11 @@ defaults. A Python scene can override its glyph ramp.
 
 | Scope | Environment variables |
 | --- | --- |
-| Shared settings | `ASCII_SCENES`, `ASCII_WIDTH`, `ASCII_HEIGHT`, `ASCII_COLS`, `ASCII_ROWS`, `ASCII_FPS`, `ASCII_SEED`, `ASCII_RAMP`, `ASCII_FONT`, `ASCII_COLOR`, `ASCII_DITHER`, `ASCII_LOG_FORMAT` |
+| Shared settings | `ASCII_SCENES`, `ASCII_WIDTH`, `ASCII_HEIGHT`, `ASCII_COLS`, `ASCII_ROWS`, `ASCII_FPS`, `ASCII_PREVIEW_FPS`, `ASCII_TICK_RATE`, `ASCII_AA_SAMPLES`, `ASCII_GRID_STEP`, `ASCII_GLYPH_MIN_PX`, `ASCII_CRF`, `ASCII_PRESET`, `ASCII_SEED`, `ASCII_RAMP`, `ASCII_FONT`, `ASCII_COLOR`, `ASCII_DITHER`, `ASCII_LOG_FORMAT` |
 | Scene selection | `ASCII_SCENE` |
 | Inspect | `ASCII_AT`, `ASCII_FRAME`, `ASCII_PNG`, `ASCII_TEXT` |
-| Export | `ASCII_DURATION`, `ASCII_OUTPUT`, `ASCII_FFMPEG`, `ASCII_OVERWRITE` |
-| View | `ASCII_DURATION`, `ASCII_EXPORT_DIR`, `ASCII_EXPORT_WIDTH`, `ASCII_EXPORT_HEIGHT`, `ASCII_FFMPEG` |
+| Export | `ASCII_DURATION`, `ASCII_OUTPUT`, `ASCII_FFMPEG`, `ASCII_OVERWRITE`, `ASCII_LOOP`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |
+| View | `ASCII_DURATION`, `ASCII_EXPORT_DIR`, `ASCII_EXPORT_WIDTH`, `ASCII_EXPORT_HEIGHT`, `ASCII_FFMPEG`, `ASCII_LOOP`, `ASCII_LOOP_EXPORT`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |
 
 For grayscale, use `--monochrome`. Logs go to stderr as JSON. Set
 `ASCII_LOG_FORMAT=text` to make them easier to read interactively.

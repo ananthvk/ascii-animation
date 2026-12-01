@@ -11,8 +11,9 @@ from pydantic import (
 )
 
 from .frame import DEFAULT_RAMP
-from .raster import Rasterizer
+from .raster import DEFAULT_GLYPH_MIN_PX, Rasterizer
 from .runtime import TICKS_PER_SECOND, Context
+from .video import DEFAULT_CRF, DEFAULT_PRESET
 
 DEFAULT_WIDTH = 960
 DEFAULT_HEIGHT = 540
@@ -44,6 +45,9 @@ class Settings(BaseModel):
     preview_fps: PositiveInt = DEFAULT_PREVIEW_FPS
     tick_rate: PositiveInt = TICKS_PER_SECOND
     aa_samples: NonNegativeInt = DEFAULT_AA_SAMPLES
+    glyph_min_px: NonNegativeInt = DEFAULT_GLYPH_MIN_PX
+    crf: int = Field(default=DEFAULT_CRF, ge=0, le=51)
+    preset: str = DEFAULT_PRESET
     grid_step: float = Field(default=DEFAULT_GRID_STEP, gt=1, allow_inf_nan=False)
     seed: int = 0
     ramp: str = DEFAULT_RAMP
@@ -80,4 +84,5 @@ class Settings(BaseModel):
             self.rows,
             font=self.font,
             color=self.color,
+            glyph_min_px=self.glyph_min_px,
         )

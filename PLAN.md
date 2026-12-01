@@ -27,7 +27,7 @@ The framework is an engine and component library. Individual animations are sepa
 - Render a scene offline to MP4 at a selected size, frame rate, duration, and ASCII cell/glyph settings. Export and preview must use the same scene and rendering behavior.
 - Support live recording: start, pause/resume, and stop capture, followed by video encoding at a configurable output resolution and FPS.
 - Discover animation scripts from a project-root `scenes/` directory by default, configurable as needed, so adding a scene does not require editing framework code.
-- Keep captured frames in memory for the initial recorder; revisit disk-backed capture only if actual workloads justify it.
+- Keep recording checkpoints in memory. Replay scene state at exact export frame times to recover frames the viewer could not present.
 - Make it straightforward for a future coding agent to add a scene or effect with minimal project-specific instructions.
 - Keep the implementation typed, linted, formatted, documented, and understandable.
 
@@ -44,7 +44,7 @@ The framework is an engine and component library. Individual animations are sepa
 ### First usable framework
 
 - Run example scenes in an interactive pygame viewer with play/pause, restart, and next/previous scene controls.
-- Render deterministically using elapsed animation time and a fixed export frame rate.
+- Render deterministically with separately configurable simulation ticks, viewer refresh rate, and fixed export FPS.
 - Export a selected scene to MP4 through FFmpeg, with clear errors when the FFmpeg executable is unavailable. Provide a Typer CLI with explicit options for scene, output, dimensions, FPS, duration, cell/glyph settings, and other supported render settings.
 - Add viewer recording controls (start, pause/resume, stop, export) that capture rendered frames and encode them at a selected resolution and FPS. Define how timestamps and frame rate behave when recording is paused or the viewer drops frames.
 - Provide frame inspection as an image and as plain text so visual and character-level output can be debugged.
@@ -120,7 +120,8 @@ Frame representation (NumPy-backed character, color, and coverage data)
 - Keep simulation data separate from rendered frame data. Renderers consume a composed frame rather than owning scene behavior.
 - The pygame backend displays the same final frame representation used by inspection and export.
 - Text inspection should expose the actual character grid; image inspection should save a view of the frame for visual debugging.
-- Cell dimensions, character aspect ratio, font choice, and output pixel dimensions should be explicit settings rather than hidden assumptions.
+- Expose grid and pixel dimensions and font settings. Support configurable sampling and alpha coverage for subcell movement. Favor a stable glyph in smooth strokes so quantized direction changes do not flicker.
+- Use colored cells when physical cell dimensions fall below the configurable glyph rendering threshold. Retain the full logical character grid for scene state and text output.
 - Define a global default glyph ramp/character set for density mapping, with a per-scene override when a scene needs a different look. A glyph ramp is an ordered set of characters from visually sparse/light to dense/dark (starter default: `" .:-=+*#@"`; character ink density depends on the selected font). Raw cell characters remain explicitly controllable by scene code.
 - Support direct per-cell edits and sampled math fields as alternatives to primitives. A field can use ordered dithering, and a scene can select or animate explicit glyphs independently. Media conversion can later add luminance weighting, contrast normalization, and edge-aware glyph selection.
 - Cache glyph surfaces. Evaluate a pre-rendered glyph texture atlas for pygame display and export if profiling shows font rendering is material; avoid rendering each character from a font on every frame.
@@ -139,7 +140,8 @@ Frame representation (NumPy-backed character, color, and coverage data)
 - Use pygame for the initial viewer and event loop; it is already the display/rendering dependency and provides windowing, input, and surface operations suited to this project. Keep the viewer boundary replaceable if later needs justify another toolkit.
 - The viewer supports continuous play, pause, explicit restart, scene switching, help, and recording. Export duration only applies to clips.
 - Provide left, middle, and right button press, hold, release, and click, plus hover and leave. Pass keyboard down/up and modifiers to scenes. Keep custom event types open to scene and application code.
-- Keep viewport size in pixels independent of ASCII rows and columns. Resizing sends explicit messages through update while preserving scene time and model.
+- Keep viewport size in pixels independent of ASCII rows and columns. The logical grid may exceed the raster dimensions; the backend downsamples for display. Resizing sends explicit messages and preserves scene time and model.
+- Make continuous preview the default, with an optional timed repeat. For seamless loops, overlap the end with a fresh opening using configurable sine, linear, or smoothstep easing. Allow a hard cut for already-periodic scenes. The clip loop option is independent of preview repeat.
 - Scene input should affect model state through normalized messages (for example, pointer position, hover coordinates, click-triggered ripple) without coupling scene code to pygame or changing the renderer contract.
 - Scene scripts can enable or disable input handling as their own state changes. The runtime routes messages consistently; the scene decides whether to act on them.
 - Offline export is driven by deterministic scene time and optional scripted messages. Live recording captures what the interactive viewer renders, including interactive changes; export should not silently invent user input.
@@ -152,7 +154,8 @@ Frame representation (NumPy-backed character, color, and coverage data)
 - Use Pydantic for validation of external/settings data where it provides value (such as CLI/export settings or future presets); do not require Pydantic models for ordinary in-process scene construction.
 - Resolve settings from defaults, environment variables, and CLI options in a documented order; explicit CLI options override environment values.
 - The same scene factory and runtime should be callable from viewer and CLI. Keep JSON optional and limited to settings/presets if later useful, never required to define a scene.
-- Separate frame production/capture from video encoding so a recording can accumulate frames and then render/encode them at a chosen resolution and FPS. Keep frames in memory initially as requested; track expected memory use and revisit disk-backed capture only if actual workloads show a need.
+- Separate recording from preview drawing. Keep state checkpoints on input, resize, and transport changes. Regenerate each output frame on the fixed FPS timeline and rasterize it at export size. Provide an explicit presented-frame recorder for integrations that need literal preview capture.
+- Preserve export color with configurable x264 CRF and preset. The encoder receives frames at one pixel size and frame rate even when the recording includes several cell grids.
 - Export should report progress and preserve a useful intermediate frame/debug path when encoding fails.
 
 ## Proposed package organization
@@ -198,7 +201,7 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - Keep the engine's spatial model 2D; scenes can use math or projections to create 3D-looking output.
 - Discover trusted local Python scenes from a project-root `scenes/` directory by default. Make the location configurable.
 - Use CLI options for rendering/export. Keep scene definitions in Python; JSON is optional for settings/presets only.
-- Support interactive recording with start, pause/resume, stop, and export. Keep frames in memory initially.
+- Support interactive recording with start, pause/resume, stop, and export. Keep replay checkpoints in memory.
 - Keep Python 3.14 as the minimum supported version.
 - Store character, foreground/background color, foreground/background opacity, and blending information per cell/layer as appropriate.
 - Use a global configurable glyph ramp with optional per-scene overrides. The default ramp is `" .:-=+*#@"`, ordered from low ink density to high ink density for a typical monospace font; allow future font-aware calibration.

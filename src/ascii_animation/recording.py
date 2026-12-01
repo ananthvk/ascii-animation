@@ -1,9 +1,13 @@
 """Capture presented scene frames on a constant-rate timeline."""
 
 import math
+from collections.abc import Iterator
+from dataclasses import dataclass
 from enum import Enum, auto
 
 from .frame import Frame
+from .looping import Sample
+from .playback import Player
 
 BYTES_PER_MIB = 1024**2
 
@@ -71,3 +75,84 @@ class Recording:
             if frame is not self.frames[-1]:
                 self.bytes += frame.nbytes
             self.frames.extend([frame] * copies)
+
+
+@dataclass(frozen=True)
+class _Checkpoint[M]:
+    seconds: float
+    player: Player[M]
+
+
+class ReplayRecording[M]:
+    """Journal scene states at input and transport changes, then redraw offline."""
+
+    def __init__(self, fps: int) -> None:
+        if fps <= 0:
+            raise ValueError("Recording FPS must be positive")
+        self.fps = fps
+        self.state = CaptureState.IDLE
+        self.seconds = 0.0
+        self._checkpoints: list[_Checkpoint[M]] = []
+
+    @property
+    def available(self) -> bool:
+        return bool(self._checkpoints)
+
+    @property
+    def active(self) -> bool:
+        return self.state in (CaptureState.RECORDING, CaptureState.PAUSED)
+
+    @property
+    def frame_count(self) -> int:
+        return (
+            max(1, math.ceil(self.seconds * self.fps - 1e-9)) if self.available else 0
+        )
+
+    def start(self, player: Player[M]) -> None:
+        self._checkpoints.clear()
+        self.seconds = 0
+        self.state = CaptureState.RECORDING
+        self.checkpoint(player)
+
+    def pause_resume(self, player: Player[M]) -> None:
+        if self.state is CaptureState.RECORDING:
+            self.state = CaptureState.PAUSED
+        elif self.state is CaptureState.PAUSED:
+            self.state = CaptureState.RECORDING
+            self.checkpoint(player)
+
+    def stop(self) -> None:
+        if self.active:
+            self.state = CaptureState.STOPPED
+
+    def elapse(self, elapsed: float) -> None:
+        if self.state is CaptureState.RECORDING:
+            self.seconds += elapsed
+
+    def checkpoint(self, player: Player[M]) -> None:
+        if self.state is not CaptureState.RECORDING:
+            return
+        snapshot = _Checkpoint(self.seconds, player.fork())
+        if self._checkpoints and self._checkpoints[-1].seconds == self.seconds:
+            self._checkpoints[-1] = snapshot
+        else:
+            self._checkpoints.append(snapshot)
+
+    def frames(self) -> Iterator[Sample]:
+        checkpoints = iter(self._checkpoints)
+        first = next(checkpoints, None)
+        if first is None:
+            return
+        player, previous = first.player.fork(), 0.0
+        checkpoint = next(checkpoints, None)
+        for index in range(self.frame_count):
+            seconds = index / self.fps
+            while checkpoint is not None and checkpoint.seconds <= seconds:
+                player = checkpoint.player.fork()
+                previous = checkpoint.seconds
+                checkpoint = next(checkpoints, None)
+            # Recompute every export timestamp even if the preview could only
+            # present a frame on either side of it.
+            player.advance(seconds - previous)
+            previous = seconds
+            yield player.sample()

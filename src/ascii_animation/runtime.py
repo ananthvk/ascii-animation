@@ -1,6 +1,7 @@
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
+from copy import copy
 from dataclasses import dataclass, replace
 from enum import IntEnum
 from typing import Literal
@@ -67,6 +68,13 @@ class GridResized(SceneEvent):
 class ViewportResized(SceneEvent):
     width: int
     height: int
+
+
+@dataclass(frozen=True)
+class DrawingOptionsChanged(SceneEvent):
+    """A new antialiasing sample count is available from the view context."""
+
+    aa_samples: int
 
 
 @dataclass(frozen=True)
@@ -147,6 +155,10 @@ class Runtime[M]:
         self.viewport: tuple[int, int] | None = None
         self.reset()
 
+    def fork(self) -> Runtime[M]:
+        """Checkpoint the runtime using the immutable model values."""
+        return copy(self)
+
     def reset(self) -> None:
         self.tick = 0
         self.input_enabled = True
@@ -178,6 +190,13 @@ class Runtime[M]:
             # Preserve the model and clock; scenes decide how to remap cell state.
             self.ctx = replace(self.ctx, cols=cols, rows=rows)
             self.send(GridResized(previous, cols, rows))
+
+    def set_aa_samples(self, samples: int) -> None:
+        if samples < 0:
+            raise ValueError("Antialiasing samples must be nonnegative")
+        if samples != self.ctx.aa_samples:
+            self.ctx = replace(self.ctx, aa_samples=samples)
+            self.send(DrawingOptionsChanged(samples))
 
     def advance(self, seconds: float) -> None:
         if not math.isfinite(seconds) or seconds < 0:

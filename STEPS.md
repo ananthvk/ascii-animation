@@ -92,6 +92,13 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 9: Looping and fixed rate recording
 
-- [ ] Add continuous and looping playback with configurable overlap and easing. Apply the same seam to fresh clips and recordings.
-- [ ] Replay recorded scene state and input at exact export timestamps. Exercise slow preview, resize, pause, and playback transitions.
-- [ ] Document settings and public classes and types. Inspect the new output and run focused checks.
+- [x] Add continuous and looping playback with configurable overlap and easing. Apply the same seam to fresh clips and recordings.
+- [x] Replay recorded scene state and input at exact export timestamps. Exercise slow preview, resize, pause, and playback transitions.
+- [x] Document settings and public classes and types. Inspect the new output and run focused checks.
+
+### Verification
+
+- Inspected classic and subcell sine previews, plus a 1,100 × 620 grid in a 960 × 540 viewport and at native export detail.
+- Exported a four-second source with a half-second overlap. FFprobe reported 210 frames at 60 FPS, and decoded adjacent frames continued across the seam.
+- Exercised the viewer with an 8 FPS preview and 30 FPS recording, changed grid and AA during capture, and enabled the clip seam independently. FFprobe reported 41 frames at 30 FPS, with 41 distinct decoded images.
+- Format, lint, strict typing, spelling, and all 23 focused tests passed.

@@ -19,11 +19,11 @@ same character frames.
 - `help(model)` optionally returns a sequence of short lines for the viewer's
   help panel. It can show state such as whether a scene option is on or off.
 
-`Tick.number` advances at 60 Hz and `Tick.seconds` is simulation time. Keep
+`Tick.number` advances at the configured simulation rate and `Tick.seconds` is simulation time. Keep
 randomness and effect timing reproducible from model state and `Context.seed`.
-The live viewer runs until paused, restarted, switched, or closed.
-`view --duration` sets the length of **Export scene**. Recording starts and
-stops separately from scene time.
+The live viewer runs continuously unless repeat is enabled.
+`view --duration` sets the source clip length for **Export scene** and the
+nominal repeat duration. Recording starts and stops separately from scene time.
 
 `SceneEvent` is the base for typed messages. For an application integration,
 subclass it and send instances through `Runtime.send`. Dispatch with pattern
@@ -41,6 +41,7 @@ custom events.
 | `Pointer(kind="click")` | Follows a quick release inside the grid when the press never became a hold. Match `button` against `PointerButton.LEFT`, `MIDDLE`, or `RIGHT`. |
 | `Key(name, kind, modifiers, text)` | Normalized key down/up. `name` contains the key name from the keyboard adapter. `text` carries printable text on key down. |
 | `GridResized(previous, cols, rows)` | Previous dimensions are `(cols, rows)`. Resize any stored cell data in `update`. The next view receives the new dimensions. |
+| `DrawingOptionsChanged(aa_samples)` | The AA sample count has changed. The view context contains the updated value. |
 | `ViewportResized(width, height)` | Initial or changed art viewport size in pixels, excluding viewer controls. Use this if a scene needs the physical aspect ratio. |
 
 Mouse coordinates are zero-based cells with the origin at the top left.
@@ -52,9 +53,11 @@ with the viewer.
 
 Use **Grid - / Grid +** or **[ / ]** to change detail live. Use startup
 `--cols` and `--rows` for exact counts and `--width` and `--height` for the
-initial art viewport. You can resize the window without changing most grids.
-Live grid changes keep the model and clock. Mixed-grid recordings are encoded
-at one output pixel size using each frame's original cell dimensions.
+initial art viewport. The logical grid can exceed either pixel dimension with
+no engine grid cap. The renderer downsamples dense previews and looks up
+pointer cells with the same mapping. Choose larger export dimensions to show
+fine ASCII characters as glyphs. Live grid changes keep the model and clock.
+Mixed-grid recordings are encoded at one pixel size using each frame's grid.
 
 ## Draw cells directly
 
@@ -138,3 +141,87 @@ its own projections, camera, lighting, depth sorting, and occlusion in
 Python and write the final cells. The built-in renderer composes one glyph per
 cell. Media decoding, image and video conversion, detailed 3D rasterization,
 and pixel-level bloom are separate features to add when a scene needs them.
+
+## Motion, density, and timing settings
+
+| Flag | Environment | Default and behavior |
+| --- | --- | --- |
+| `--aa-samples` | `ASCII_AA_SAMPLES` | Four subcell samples per column, or zero for classic strokes. Scenes opt in via their drawing code. |
+| `--preview-fps` | `ASCII_PREVIEW_FPS` | Viewer draw target of 60 FPS. Presentation can fall below this target. |
+| `--tick-rate` | `ASCII_TICK_RATE` | 60 simulation ticks per second. Set it at or above the export FPS for fast movement. |
+| `--fps` | `ASCII_FPS` | 30 output frames per second for both fresh exports and recordings. |
+| `--grid-step` | `ASCII_GRID_STEP` | Factor of 1.15 per density step. Start with explicit rows and columns to choose an exact grid. |
+| `--glyph-min-px` | `ASCII_GLYPH_MIN_PX` | Use a colored fill when either physical cell dimension is below three pixels. Zero always attempts glyph rendering. |
+| `--crf` | `ASCII_CRF` | x264 CRF 18. Lower is higher quality and usually larger. |
+| `--preset` | `ASCII_PRESET` | x264 `medium`. Slower presets trade encode time for compression. |
+| `--loop` / `--no-loop` | `ASCII_LOOP` | Off. In `view`, initialize **Repeat** and **Clip loop**. In `export`, set the clip seam. |
+| `--loop-export` / `--no-loop-export` | `ASCII_LOOP_EXPORT` | Override the initial **Clip loop** toggle in `view`. |
+| `--loop-fade` | `ASCII_LOOP_FADE` | 0.5 seconds. Long fades are capped at roughly half the source clip. |
+| `--loop-ease` | `ASCII_LOOP_EASE` | `sine`. Options also include `linear`, `smoothstep`, and `cut`. |
+
+Put shared flags before the subcommand. Put the loop flags after `view` or
+`export`. **AA** in the viewer switches between zero and the configured
+positive sample count, falling back to four if the startup flag was zero.
+
+`graphics.smooth_graph(frame, y_at, start, end, ink, samples=...)` draws a
+single-valued curve in cell coordinates. It shares coverage between neighboring
+rows as the curve moves through fractional positions. The glyph is stable
+and only the coverage changes. Sine Wave uses it for both traces. For a
+non-single-valued shape, continue using primitives, supersample a brightness
+field, or implement custom coverage. Increasing density gives a scene a finer
+grid. Zoom and detail that scales with density are decisions for the scene.
+
+### Seam behavior
+
+Repeat blends the tail into a fresh opening. After the blend, preview
+continues at the point already reached by that opening. A fresh export or
+recording buffers the beginning and blends it over the tail in pixel space.
+The first displayed frame follows the last blended frame by one output frame.
+The overlap shortens a file by that many frames. Set `cut` or a zero fade to
+preserve clip duration and use scene-authored periodic motion. A short
+crossfade can hide a jump, but it cannot make unrelated motion paths identical.
+
+### Recording behavior
+
+The viewer journals checkpoints when user input or transport changes the
+scene. Export runs the scene again at `n / fps`, independent of preview
+presentation. A playback pause is visible as a stationary interval. A
+recording pause removes elapsed capture time and resumes from the live state.
+The exporter renders each sample before sending it to a constant-rate FFmpeg
+stream. Larger grids may take longer to export while retaining their FPS.
+
+Checkpoint replay assumes immutable scene state, including NumPy arrays owned
+by the model and any state on the scene instance. Make a new value for changed
+state in `update`. Derive randomness from seeds in the model. This also keeps
+custom effects reproducible when their view runs at a different rate.
+
+## Type and module reference
+
+| Type | Role and important fields |
+| --- | --- |
+| `Scene[M]`, `Context` | Authoring interface and read-only view settings. Context includes grid dimensions, seed, glyph ramp, dithering, AA samples and tick rate. `frame`, `paint`, and `shade` allocate cells or map brightness. |
+| `SceneEvent`, `Message`, `Loaded`, `Tick` | Base and alias for extensible messages, setup notification, and fixed-step timing. A tick carries `number` and `rate`. |
+| `PointerKind`, `PointerButton`, `Pointer`, `Key` | Input kinds, button identifiers, and typed input payloads. See the event table for gesture semantics. |
+| `GridResized`, `ViewportResized`, `DrawingOptionsChanged` | Changes to logical size, art viewport pixels, and smoothing. |
+| `Transition[M]`, `InputEnabled` | Next model plus commands. `InputEnabled` gates pointer and keyboard input. |
+| `Ink`, `RGB`, `Floats` | Per-cell glyph and styling, RGB byte tuple, and float32 array alias used by alpha planes. |
+| `Frame`, `Layer`, `Blend`, `FrameEffect` | Mutable cell buffer, ordered layer, `over` or `add` color rule, and same-grid callable contract. `Frame.copy` copies planes, `text` reads glyphs and `nbytes` counts array storage. |
+| `Point`, `GlyphCycle`, `Particle` | Floating point cell coordinate, time-based character sequence, and particle with origin, velocity, acceleration, birth, lifetime and ink. |
+| `Glow`, `Blur`, `Haze`, `Trail`, `Ripple`, `Glitter` | Optional layer transforms. Their units and behavior are in the effects table. |
+| `Settings` | Pydantic settings resolved from CLI and environment. `context` and `rasterizer` build engine objects. |
+| `Runtime[M]`, `Player[M]` | Elm update driver and continuous/repeat transport. The runtime owns the current model and tick. The player advances relative time, pauses, restarts, and samples a frame or seam. `fork` creates a playback checkpoint sharing immutable states. |
+| `LoopSeam`, `Easing`, `BlendSample`, `Sample` | Fade seconds/curve, supported easing names, outgoing/incoming samples with an incoming weight from zero to one, and the union of a grid frame or a blend. |
+| `ReplayRecording[M]`, `Recording`, `CaptureState` | Replay recorder used by the viewer, optional recorder for presented frames, and idle/recording/paused/stopped transport states. `ReplayRecording.frames` yields export samples at fixed FPS. |
+| `ScheduledInput`, `Rasterizer` | Timestamp and pointer/key message for procedural export, and the pygame cell-to-pixel backend. Rasterizer includes grid/size variants, PNG output and pixel-to-cell mapping. |
+| `PointerInput`, `Position` | Viewer gesture recognizer using a monotonic clock, and its `(column, row, inside)` input tuple. |
+| `Viewer`, `Playback`, `Button`, `Action` | pygame application, viewer startup/export parameters, hit-tested toolbar control, and internal viewer action identifiers. |
+
+Use `graphics` for `line`, `polyline`, `curve`, `bezier`, `polygon`,
+`rectangle`, `ellipse`, `circle`, `label`, and `smooth_graph`. Drawing
+functions write to the supplied frame. `frame.compose` blends layers and
+`tone.paint_intensity` writes a field without needing a scene context.
+`particles.draw_particles` plots the particles alive at a supplied time.
+`discovery.discover` lists scene files and `load_scene` calls the selected
+trusted factory. The `video` module exposes `timed_frames` and `encode`.
+`looping.loop_frames` applies a seam to an iterable with a declared length.
+`raster.raster_sample` resolves a frame or blend to pixels.

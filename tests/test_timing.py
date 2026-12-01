@@ -1,5 +1,6 @@
 from ascii_animation import (
     Context,
+    Frame,
     GridResized,
     Ink,
     Layer,
@@ -9,6 +10,9 @@ from ascii_animation import (
     Tick,
     Transition,
 )
+from ascii_animation.looping import BlendSample, LoopSeam
+from ascii_animation.playback import Player
+from ascii_animation.recording import ReplayRecording
 from ascii_animation.runtime import Runtime
 from ascii_animation.video import ScheduledInput, timed_frames
 
@@ -54,3 +58,54 @@ def test_grid_resize_preserves_timeline_and_dispatches_event_once() -> None:
     assert runtime.tick == 120
     assert runtime.model == 123
     assert (runtime.frame().cols, runtime.frame().rows) == (3, 5)
+
+
+def test_replay_draws_missing_preview_frames_and_keeps_input() -> None:
+    player = Player(Runtime(Counter(), Context(1, 1, tick_rate=10)), 4.0)
+    recording: ReplayRecording[int] = ReplayRecording(5)
+    recording.start(player)
+    # Two slow preview draws with a click in between.
+    recording.elapse(0.4)
+    player.advance(0.4)
+    player.runtime.send(Pointer("click", 0, 0))
+    recording.checkpoint(player)
+    recording.elapse(0.4)
+    player.advance(0.4)
+    recording.stop()
+    rendered = list(recording.frames())
+    assert all(isinstance(frame, Frame) for frame in rendered)
+    assert [frame.text() for frame in rendered if isinstance(frame, Frame)] == [
+        "0",
+        "2",
+        "6",
+        "8",
+    ]
+
+
+def test_recording_pause_skips_wall_time_but_resumes_from_live_state() -> None:
+    player = Player(Runtime(Counter(), Context(1, 1, tick_rate=10)), 4.0)
+    recording: ReplayRecording[int] = ReplayRecording(5)
+    recording.start(player)
+    recording.elapse(0.4)
+    player.advance(0.4)
+    recording.pause_resume(player)
+    recording.elapse(0.3)
+    player.advance(0.3)
+    recording.pause_resume(player)
+    recording.elapse(0.4)
+    player.advance(0.4)
+    recording.stop()
+    assert [
+        frame.text() for frame in recording.frames() if isinstance(frame, Frame)
+    ] == ["0", "2", "7", "9"]
+
+
+def test_live_loop_continues_after_the_overlapped_opening() -> None:
+    player = Player(Runtime(Counter(), Context(1, 1)), 1, LoopSeam(0.25))
+    assert not player.advance(0.9)
+    fade = player.sample()
+    assert isinstance(fade, BlendSample)
+    assert 0 < fade.weight < 1
+    assert player.advance(0.1)
+    assert player.seconds == 0.25
+    assert player.runtime.tick == 15

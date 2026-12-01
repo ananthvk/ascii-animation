@@ -1,5 +1,7 @@
 """Pygame scene player with an independent recording transport."""
 
+import math
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -11,11 +13,13 @@ import pygame
 import structlog
 
 from .discovery import load_scene
-from .frame import Frame
+from .looping import EASINGS, LoopSeam, Sample, loop_frames
+from .playback import Player
 from .pointer import PointerInput, Position
-from .recording import BYTES_PER_MIB, CaptureState, Recording
-from .runtime import Key, Runtime
-from .settings import Settings
+from .raster import raster_sample
+from .recording import CaptureState, ReplayRecording
+from .runtime import Key, Message, Runtime
+from .settings import DEFAULT_AA_SAMPLES, Settings
 from .video import encode, timed_frames
 
 MIN_VIEWER_WIDTH = 816
@@ -48,6 +52,10 @@ type Action = Literal[
     "coarser",
     "finer",
     "help",
+    "loop",
+    "loop_export",
+    "ease",
+    "aa",
 ]
 SHORTCUTS: dict[int, Action] = {
     pygame.K_LEFT: "prev",
@@ -61,6 +69,7 @@ SHORTCUTS: dict[int, Action] = {
     pygame.K_F9: "export",
     pygame.K_LEFTBRACKET: "coarser",
     pygame.K_RIGHTBRACKET: "finer",
+    pygame.K_l: "loop",
 }
 
 
@@ -79,6 +88,9 @@ class Playback:
     export_width: int
     export_height: int
     ffmpeg: str
+    loop: bool = False
+    seam: LoopSeam = LoopSeam()
+    loop_export: bool | None = None
 
 
 class Viewer:
@@ -103,11 +115,17 @@ class Viewer:
         self.show_help = False
         self.help_scroll = 0
         self.font = pygame.font.SysFont("monospace", CONTROL_FONT_PX)
-        self.runtime = self._load(name)
-        self.runtime.set_viewport(*self.canvas_size)
-        self.recording = Recording(settings.fps)
-        self.seconds = 0.0
-        self.paused = False
+        self.aa_samples = settings.aa_samples
+        self.seam = playback.seam
+        self.loop_export = (
+            playback.loop if playback.loop_export is None else playback.loop_export
+        )
+        runtime = self._load(name)
+        runtime.set_viewport(*self.canvas_size)
+        self.player = Player(
+            runtime, playback.duration, self.seam if playback.loop else None
+        )
+        self.recording: ReplayRecording[object] = ReplayRecording(settings.fps)
         self.status = ""
         self._exported = False
 
@@ -115,8 +133,31 @@ class Viewer:
     def name(self) -> str:
         return self.names[self.index]
 
+    @property
+    def runtime(self) -> Runtime[object]:
+        return self.player.runtime
+
+    @property
+    def seconds(self) -> float:
+        return self.player.seconds
+
+    @property
+    def paused(self) -> bool:
+        return self.player.paused
+
+    def _send(self, message: Message) -> None:
+        model, enabled = self.runtime.model, self.runtime.input_enabled
+        self.runtime.send(message)
+        if self.runtime.model is not model or self.runtime.input_enabled != enabled:
+            self.recording.checkpoint(self.player)
+
     def _load(self, name: str) -> Runtime[object]:
-        ctx = replace(self.settings.context(), cols=self.cols, rows=self.rows)
+        ctx = replace(
+            self.settings.context(),
+            cols=self.cols,
+            rows=self.rows,
+            aa_samples=self.aa_samples,
+        )
         return Runtime(load_scene(self.paths[name]), ctx)
 
     def _grid_target(self, finer: bool) -> tuple[int, int]:
@@ -138,6 +179,7 @@ class Viewer:
         self.runtime.resize(cols, rows)
         self.raster = raster
         self.cols, self.rows = cols, rows
+        self.recording.checkpoint(self.player)
 
     def _resize_window(self, width: int, height: int) -> None:
         self.width = width
@@ -147,6 +189,7 @@ class Viewer:
         self.canvas_size = size
         self.raster = self.raster.with_size(*size)
         self.runtime.set_viewport(*size)
+        self.recording.checkpoint(self.player)
 
     def buttons(self) -> list[Button]:
         active = self.recording.active
@@ -160,7 +203,7 @@ class Viewer:
             ("record", "Record", not active),
             ("hold", "Resume rec" if paused else "Pause rec", active),
             ("stop", "Stop rec", active),
-            ("save", "Save MP4", not active and bool(self.recording.frames)),
+            ("save", "Save MP4", not active and self.recording.available),
             ("export", "Export scene", True),
         )
         x = 2 * UNIT
@@ -186,6 +229,10 @@ class Viewer:
             ("coarser", "Grid -"),
             ("finer", "Grid +"),
             ("help", "? Help"),
+            ("loop", "Repeat on" if self.player.loop else "Repeat off"),
+            ("loop_export", "Clip loop" if self.loop_export else "Clip once"),
+            ("ease", f"Ease {self.seam.easing}"),
+            ("aa", "AA on" if self.aa_samples else "AA off"),
         )
         for action, title in grid_actions:
             grid_enabled = self._grid_target(action == "finer") != (
@@ -200,7 +247,7 @@ class Viewer:
                     pygame.Rect(
                         x, self.canvas_size[1] + 9 * UNIT, width, CONTROL_HEIGHT
                     ),
-                    action == "help" or grid_enabled,
+                    grid_enabled if action in ("coarser", "finer") else True,
                 )
             )
             x += width + UNIT
@@ -210,18 +257,25 @@ class Viewer:
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         source = "recording" if action == "save" else self.name
         output = self.playback.export_dir / f"{source}-{timestamp}.mp4"
+        frames: Iterable[Sample]
         if action == "save":
-            frames = iter(self.recording.frames)
+            frames = self.recording.frames()
+            count = self.recording.frame_count
         else:
             runtime = self._load(self.name)
             runtime.set_viewport(*self.export_raster.size)
             frames = timed_frames(runtime, self.playback.duration, self.settings.fps)
+            count = math.ceil(self.playback.duration * self.settings.fps)
+        if self.loop_export:
+            frames = loop_frames(frames, count, self.settings.fps, self.seam)
         encode(
             frames,
             self.export_raster.with_grid(self.cols, self.rows),
             output,
             self.settings.fps,
             ffmpeg=self.playback.ffmpeg,
+            crf=self.settings.crf,
+            preset=self.settings.preset,
         )
         self.status = f"Saved {output.name}"
 
@@ -233,35 +287,58 @@ class Viewer:
                     index = (self.index + offset) % len(self.names)
                     next_runtime = self._load(self.names[index])
                     self._cancel_input()
-                    self.runtime = next_runtime
-                    self.runtime.set_viewport(*self.canvas_size)
-                    self.index, self.seconds = index, 0
+                    next_runtime.set_viewport(*self.canvas_size)
+                    self.player.runtime = next_runtime
+                    self.player.restart()
+                    self.index = index
                     self.status = ""
                 case "play":
-                    self.paused = not self.paused
+                    self.player.paused = not self.paused
                 case "reset":
                     self._cancel_input()
-                    self.runtime.reset()
-                    self.seconds = 0
+                    self.player.restart()
                 case "coarser" | "finer":
                     self._resize_grid(*self._grid_target(action == "finer"))
+                case "loop":
+                    self._cancel_input()
+                    self.player.set_loop(
+                        None if self.player.loop is not None else self.seam
+                    )
+                case "loop_export":
+                    self.loop_export = not self.loop_export
+                case "ease":
+                    easing = EASINGS[
+                        (EASINGS.index(self.seam.easing) + 1) % len(EASINGS)
+                    ]
+                    self.seam = replace(self.seam, easing=easing)
+                    if self.player.loop is not None:
+                        self.player.set_loop(self.seam)
+                case "aa":
+                    self.aa_samples = (
+                        0
+                        if self.aa_samples
+                        else self.settings.aa_samples or DEFAULT_AA_SAMPLES
+                    )
+                    self.runtime.set_aa_samples(self.aa_samples)
                 case "help":
                     self._cancel_input()
                     self.show_help = not self.show_help
                     self.help_scroll = 0
                 case "record" if not self.recording.active:
-                    self.recording.start()
+                    self.recording.start(self.player)
                     self.status = ""
                 case "hold":
-                    self.recording.pause_resume()
+                    self.recording.pause_resume(self.player)
                 case "stop":
                     self.recording.stop()
-                case "save" if not self.recording.active and self.recording.frames:
+                case "save" if not self.recording.active and self.recording.available:
                     self._show_export(screen)
                     self._save("save")
                 case "export":
                     self._show_export(screen)
                     self._save("export")
+            if action in ("prev", "next", "play", "reset", "loop", "ease", "aa"):
+                self.recording.checkpoint(self.player)
         except (OSError, ValueError) as error:
             self.status = str(error)
             structlog.get_logger().error(
@@ -281,11 +358,8 @@ class Viewer:
         status = f"{self.name}  /  {marker}  {self.seconds:05.2f}s"
         screen.blit(self.font.render(status, True, TEXT), (2 * UNIT, top + UNIT))
         recording = self.recording
-        if recording.active or recording.frames:
-            capture = (
-                f"{recording.state.name}  {len(recording.frames) / recording.fps:.2f}s"
-                f"  {recording.bytes / BYTES_PER_MIB:.1f} MiB"
-            )
+        if recording.available:
+            capture = f"{recording.state.name}  {recording.seconds:.2f}s"
             note = self.font.render(
                 capture, True, RECORD if recording.active else SUBTLE
             )
@@ -299,14 +373,17 @@ class Viewer:
             title = self.font.render(button.text, True, color)
             screen.blit(title, title.get_rect(center=button.rect.center))
         grid = f"{self.cols} x {self.rows} cells / {self.canvas_size[0]} x {top} px"
-        screen.blit(self.font.render(grid, True, SUBTLE), (34 * UNIT, top + 10 * UNIT))
+        size_note = self.font.render(grid, True, SUBTLE)
+        screen.blit(
+            size_note, (self.width - 2 * UNIT - size_note.get_width(), top + 13 * UNIT)
+        )
         if self.status:
             note = self.font.render(self.status, True, SUBTLE)
             screen.blit(note, (2 * UNIT, top + 13 * UNIT))
 
-    def draw(self, screen: pygame.Surface, frame: Frame) -> None:
+    def draw(self, screen: pygame.Surface, frame: Sample) -> None:
         screen.fill(PANEL)
-        screen.blit(self.raster(frame), (self.canvas_x, 0))
+        screen.blit(raster_sample(frame, self.raster.with_grid), (self.canvas_x, 0))
         self._toolbar(screen)
         if self.show_help:
             self._help_overlay(screen)
@@ -330,7 +407,10 @@ class Viewer:
             "",
             "Space: play/pause   Home: restart   Arrows: switch scene",
             "[ / ]: change grid   F5-F8: record / pause / stop / save",
-            "F9: export scene   ? or Esc: close help",
+            "L: repeat preview   Clip loop: crossfade exported clips",
+            "Ease: choose the curve for the loop seam",
+            "AA: toggle subcell smoothing   F9: export scene",
+            "? or Esc: close help",
         )
         char_width = max(1, self.font.size("M")[0])
         width = max(1, (area.width - 2 * padding) // char_width)
@@ -354,9 +434,9 @@ class Viewer:
 
     def _cancel_input(self) -> None:
         for message in self.pointer.cancel(monotonic()):
-            self.runtime.send(message)
+            self._send(message)
         for name in self.keys:
-            self.runtime.send(Key(name, "up"))
+            self._send(Key(name, "up"))
         self.keys.clear()
 
     def _key(self, event: pygame.event.Event, screen: pygame.Surface) -> bool:
@@ -365,7 +445,7 @@ class Viewer:
         if not down:
             if name in self.keys:
                 self.keys.remove(name)
-                self.runtime.send(Key(name, "up", _modifiers(getattr(event, "mod", 0))))
+                self._send(Key(name, "up", _modifiers(getattr(event, "mod", 0))))
             return True
         if event.key == pygame.K_ESCAPE:
             if not self.show_help:
@@ -386,7 +466,7 @@ class Viewer:
             self.action(action, screen)
         elif self.runtime.input_enabled:
             self.keys.add(name)
-            self.runtime.send(
+            self._send(
                 Key(
                     name,
                     modifiers=_modifiers(getattr(event, "mod", 0)),
@@ -425,7 +505,7 @@ class Viewer:
         if event.type == pygame.WINDOWLEAVE:
             x, y, _ = self.pointer.position
             for message in self.pointer.motion((x, y, False), now):
-                self.runtime.send(message)
+                self._send(message)
         if event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == pygame.BUTTON_LEFT and self._toolbar_click(
                 event, screen
@@ -434,15 +514,15 @@ class Viewer:
             if self.runtime.input_enabled:
                 pressed = self.pointer.press(event.button, now, self._cell(event.pos))
                 if pressed is not None:
-                    self.runtime.send(pressed)
+                    self._send(pressed)
         elif event.type == pygame.MOUSEBUTTONUP:
             for message in self.pointer.release(
                 event.button, now, self._cell(event.pos)
             ):
-                self.runtime.send(message)
+                self._send(message)
         elif event.type == pygame.MOUSEMOTION:
             for message in self.pointer.motion(self._cell(event.pos), now):
-                self.runtime.send(message)
+                self._send(message)
         return True
 
     def _toolbar_click(self, event: pygame.event.Event, screen: pygame.Surface) -> bool:
@@ -463,18 +543,16 @@ class Viewer:
             clock = pygame.time.Clock()
             elapsed = 0.0
             while True:
-                if not self.paused:
-                    self.seconds += elapsed
-                    self.runtime.advance(self.seconds)
+                self.recording.elapse(elapsed)
+                if self.player.advance(elapsed):
+                    self._cancel_input()
                 for event in pygame.event.get():
                     if not self.event(event, screen):
                         return
                 for message in self.pointer.holds(monotonic()):
-                    self.runtime.send(message)
+                    self._send(message)
                 screen = pygame.display.get_surface() or screen
-                frame = self.runtime.frame()
-                self.recording.sample(frame, elapsed)
-                self.draw(screen, frame)
+                self.draw(screen, self.player.sample())
                 pygame.display.flip()
                 elapsed = clock.tick(self.settings.preview_fps) / MILLISECONDS
                 # Eliminate the time spent in a synchronous encoder from playback.
