@@ -256,4 +256,16 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - Make rectangle, circle, and custom coverage fields reusable as opt-in layer masks. Animate coverage with clips to build wipes and dissolves. The existing output crossfade controls the repeat seam.
 - Provide typography helpers for progressive reveal, word wrapping, alignment, and horizontal color gradients. Keep animation text and timing in scenes.
 - Use headless contact sheets to compare representative renders at selected times or frame numbers. Keep individual image and text inspection for closer debugging, and share input replays between both inspection tools.
-- Revisit audio, extra glyph modes and calibration, additional transition presets, and raster optimizations when a scene requires them. Use representative profiling results to select rendering optimizations.
+- Revisit audio and additional transition presets when a scene requires them.
+
+## Rendering follow-ups
+
+Start with a scene and a visible issue or performance target. For example,
+“The pond scene’s ripples flicker in motion. Use this checklist to diagnose
+the issue and make the smallest change that fixes it.”
+
+- Add opt-in half-block or Braille rendering when a scene needs more detail. Keep standard ASCII as the default and provide a fallback for missing glyphs.
+- Calibrate glyph density for the selected font. Check adjacent frames for flicker in moving gradients and edges.
+- Profile a representative scene at preview and export resolutions. Measure simulation, compositing, and glyph drawing separately.
+- Optimize the measured bottleneck. Consider static layer caching, a glyph atlas, or dirty regions. Give preview and export separate quality controls if preview needs to trade detail for speed.
+- Compare before-and-after timings and inspect PNGs, text frames, and a short MP4. Document any new settings.
