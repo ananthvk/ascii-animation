@@ -1,0 +1,84 @@
+# Repository Guide for Coding Agents
+
+## Project intent
+
+This repository builds a reusable Python framework for interactive and exported ASCII animations. Read [PLAN.md](PLAN.md) before making architectural changes. The engine is the product; example animations are consumers of its public API.
+
+Keep scene definitions as ordinary Python modules/classes. Do not introduce a required JSON scene format. New scenes should be discoverable from the project-root `scenes/` directory by default, or a configured alternative, without editing engine or viewer internals.
+
+## Architecture requirements
+
+- Follow Elm Architecture at the scene/runtime boundary:
+  - **Model** owns scene state.
+  - **Message** represents time ticks, lifecycle events, normalized input, and other events.
+  - **Update** maps a model and message to the next model plus optional commands/effects.
+  - **View** maps model state to a renderable description and does not mutate the model.
+  - Side effects are explicit commands/subscriptions handled by the runtime.
+- Use a 2D layer model. Scene code may use formulas or 3D projections to produce 2D content; do not add a general-purpose 3D engine without a concrete need and an update to the plan.
+- Keep simulation, scene view, layer composition, effects, input adaptation, pygame display, recording, and video encoding in separate responsibilities.
+- Make layers ordered and compositing rules explicit. Effects are optional components, not hidden behavior in the renderer.
+- Put reusable 2D rasterization primitives (lines, paths/curves, and shapes) in the graphics layer. Scene scripts provide their own math, geometry, timing, and behavior; do not add scene-specific formulas to core graphics code.
+- Route pygame events through framework-level messages. Scene modules should not depend directly on pygame event types.
+- Make time and random sources controllable so offline frame rendering can be repeatable.
+- Use flat contiguous arrays for per-cell storage when suitable. Access them through typed frame abstractions; do not spread array layout assumptions throughout scene code. Benchmark NumPy against simpler alternatives for relevant workloads before cementing low-level details.
+- Provide a default glyph ramp (`" .:-=+*#@"`) ordered from sparse/light to dense/dark for typical monospace fonts, and allow scenes to override it. Glyph density varies by font; keep raw scene-authored characters independent of luminance mapping.
+- Keep the renderer backend replaceable. Cache glyph surfaces, and introduce a glyph atlas if profiling supports it.
+- Treat examples as executable trusted Python code. Provide clear errors when a script fails to import or does not meet the scene protocol.
+- Support environment variables for user-facing configuration. Document names and precedence; explicit CLI options override environment variables.
+- Use `structlog` for diagnostics outside rendering hot loops. Configure JSON output by default and keep the text/JSON choice in one centralized setting.
+- Use descriptive named constants for meaningful tunable values. Self-explanatory literals such as `0.5` are fine; unexplained coordinates, durations, thresholds, or effect strengths need names and units.
+
+## Extending the project
+
+### Add a scene
+
+1. Create a standalone Python module under the project-root `scenes/` directory (or configured alternative).
+2. Implement the scene factory/protocol and Elm Architecture model, messages, update, view, and optional commands.
+3. Keep scene-specific math and object behavior in the scene or reusable scene components; do not add scene-specific branches to the core renderer.
+4. Add focused tests when the scene demonstrates reusable engine behavior or deterministic transitions.
+5. Verify the scene through the viewer and the text/image frame inspection tools once available.
+
+### Add an effect
+
+1. Put the effect in its own module under `src/ascii_animation/effects/` or `particles/` as appropriate.
+2. Define its scope (object, layer, or frame), input/output data, update order, and time behavior explicitly.
+3. Keep it opt-in and configurable with typed settings.
+4. Add deterministic tests for its model/update or frame transformation.
+
+### Add an output backend or exporter
+
+Consume the public frame representation. Do not reimplement scene simulation or mutate scene models from an output backend. Keep encoding separate from frame generation/capture.
+
+## Code quality
+
+- Use Python 3.14 features only; the package minimum is Python 3.14 unless the plan is deliberately revised.
+- Use Typer for the CLI and Pydantic to validate settings/configuration at external boundaries when useful; do not make scene authors construct unnecessary validation models. Use `structlog` for application logs; never log from per-cell or per-pixel loops.
+- Add type annotations to public APIs and core implementation. Configure and pass strict type checking.
+- Use the configured formatter, linter, import sorter, type checker, and spelling checker. Avoid suppressions; when necessary, scope them narrowly and explain why.
+- Keep functions and classes focused, names concrete, and public APIs small. Prefer composition and typed protocols over deep inheritance.
+- Follow SRP and OCP where they clarify responsibilities and extension points; do not add abstractions without a concrete use.
+- Use conventional commit messages.
+- Add focused tests for stable math, frame/composition contracts, and reproducible timing where they prevent regressions. Do not add brittle snapshots or chase coverage metrics. Run relevant tests when requested or when needed to verify an implementation milestone, and report what was run.
+
+## Developer commands and hooks
+
+Keep the canonical format, lint, typecheck, test, spelling, and aggregate check commands documented in `pyproject.toml` and the README once configured. Use Ruff for formatting/lint/import sorting where possible, and strict mypy for typing unless implementation constraints require a documented alternative.
+
+Add a tracked pre-commit configuration and document how to install its local Git hook. It should run fast formatting/lint/type checks before commit. Keep the full check command available separately. Do not claim a hook is active unless its setup has been completed in the working clone.
+
+## Debugging workflow
+
+The framework should provide agent-friendly inspection commands/tools that can:
+
+- dump a selected frame as plain text characters;
+- save the rendered frame as an image;
+- render a chosen frame/time without launching the interactive viewer;
+- optionally create a short diagnostic clip or frame sequence for inspection.
+
+When creating or revising an animation, inspect both the character output and rendered image at representative timestamps, then adjust the scene and inspect again. This visual iteration is a required workflow for scene authoring once the engine tools exist.
+
+## Documentation and privacy
+
+- Update the README and relevant docs when changing user-facing commands or public APIs.
+- Keep this guide focused on this repository's intended architecture and workflow.
+- Do not add local reference material, its paths, or its project names to tracked documentation or source files.

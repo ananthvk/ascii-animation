@@ -1,0 +1,60 @@
+# Implementation Steps
+
+This checklist is the continuation point for implementation. Update it as work lands. Keep completed items checked and add discoveries or changed decisions below the relevant task before moving on.
+
+## Milestone 1: Core frame and scene contracts
+
+- [x] Inspect the existing package metadata and available local toolchain; retain Python 3.14 support (Python 3.14.7, project dependencies available, and FFmpeg present).
+- [ ] Configure project metadata and development commands for Ruff, strict mypy, pytest, Typer, Pydantic settings, and structlog; ensure lockfile matches metadata.
+- [ ] Define typed frame settings and a flat NumPy-backed frame with character, foreground/background RGB, foreground/background opacity, and dimensions.
+- [ ] Define ordered layers and explicit source-over compositing, including independent character/foreground/background coverage behavior. Add a small set of blend modes only where semantics are clear.
+- [ ] Define the Elm-style scene contract: model, typed messages, update, view, and explicit commands/effects; include lifecycle, tick, pointer, hover, click, and key events.
+- [ ] Add focused pytest coverage for frame indexing, opacity/compositing, and deterministic scene updates.
+
+## Milestone 2: Drawing and inspectable sample scene
+
+- [ ] Implement reusable line, polyline, sampled parametric curve, quadratic/cubic Bezier, circle/ellipse, rectangle, and polygon rasterization APIs as needed for the sample.
+- [ ] Map line direction and style to ASCII glyphs while preserving per-cell styling; use the configurable default glyph ramp where density mapping applies.
+- [ ] Add a discoverable `scenes/` sine-wave scene authored only against the public framework API.
+- [ ] Add frame-to-text and frame-to-image inspection commands, including an explicit timestamp/frame selector.
+- [ ] Render representative sample timestamps; inspect both text and images, correct glyph mapping/layout/colors, and repeat until output is legible.
+
+## Milestone 3: Display and export
+
+- [ ] Build a pygame display backend with cached glyph surfaces; profile a glyph atlas and use it if it materially improves rendering.
+- [ ] Add deterministic fixed-time frame generation shared by viewer and exporter.
+- [ ] Add FFmpeg MP4 export from captured/rendered frames with configurable resolution, FPS, duration, cell dimensions, glyph ramp, and color options.
+- [ ] Add a Typer CLI for listing/discovering scenes, viewing a scene, rendering/exporting, and inspecting frames.
+- [ ] Add environment-variable configuration for all user-facing settings, document names and precedence, and ensure explicit CLI values override environment values.
+- [ ] Add focused pytest coverage for curve rasterization, deterministic frame timestamps, and export frame sequencing where stable.
+
+## Milestone 4: Interactive viewer and recording
+
+- [ ] Build the pygame viewer with play/pause, restart, previous/next scene, and scene input dispatch through framework messages.
+- [ ] Implement start, pause/resume, stop, and export recording controls. Keep recorded frames in memory initially and expose a memory estimate/clear recording behavior.
+- [ ] Let scene model state control whether it reacts to user input and support progressive scene construction through tick messages.
+- [ ] Inspect the interactive sample in the viewer and refine controls/layout and rendering.
+
+## Milestone 5: Effects, docs, and developer workflow
+
+- [ ] Add one attachable effect and a small reusable particle system demonstration, keeping effects optional and separate from core composition.
+- [ ] Configure structlog JSON output by default with a centralized text-rendering switch; keep logging out of frame/pixel loops.
+- [ ] Add tracked pre-commit configuration and setup instructions for formatting, linting, and strict typing.
+- [ ] Document installation, architecture, scene authoring, commands, environment variables, viewer controls, debugging/inspection, recording, and MP4 export in README/docs and AGENTS.md.
+- [ ] Run relevant checks (format/lint/typecheck and targeted pytest) and fix findings.
+- [ ] Review the final diff and ensure no local reference material or identifying details were added to tracked files.
+
+## Later, outside the initial implementation
+
+- [ ] Add still image and video-to-ASCII conversion, including color and plain-text output.
+- [ ] Explore optional contrast normalization, dithering, and edge-aware glyph selection for media conversion.
+- [ ] Revisit disk-backed recording only if actual workloads justify it.
+- [ ] Add broader effects (glow, haze, blur, trails, ripples) as separate modules when a scene needs them.
+
+## Decisions and implementation notes
+
+- Frame and scene implementation should keep the Elm Architecture boundary and use scene-authored Python modules in the project-root `scenes/` directory by default.
+- The first scene should be a sine wave so it exercises curve drawing with minimal scene-specific machinery.
+- Keep tests focused on stable math and core contracts; do not optimize for coverage metrics or add brittle screenshot snapshots.
+- Use descriptive named constants for meaningful tunable values. Avoid unexplained numeric literals.
+- Keep this file current as each milestone/task completes so another run can resume without reconstructing context.
