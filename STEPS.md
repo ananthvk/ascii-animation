@@ -233,3 +233,6 @@ This checklist is the continuation point for implementation. Update it as work l
   and inspect a 12-second Outline export.
 - [x] Document three-mode scene authoring and link the side-by-side GIF
   previews to the bundled demo videos in the README.
+- [x] Replace the Harbor Fireworks demo with a 15-second MP4 and matching
+  looping GIF. Verify that each frame in the 0.5-second sine overlap
+  matches its paired opening frame pixel for pixel.

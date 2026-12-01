@@ -8,7 +8,7 @@ interactively in pygame, inspect the character grid, and export MP4 clips.
 | Lotus Pond | Moon Valley | Harbor Fireworks |
 | :---: | :---: | :---: |
 | [![Lotus flowers and rain on a pond](examples/previews/lotus_pond.gif)](examples/lotus_pond.mp4) | [![A moonlit waterfall and valley](examples/previews/moon_valley.gif)](examples/moon_valley.mp4) | [![Fireworks over a harbor and suspension bridge](examples/previews/fireworks.gif)](examples/fireworks.mp4) |
-| [Full MP4](examples/lotus_pond.mp4) | [Full MP4](examples/moon_valley.mp4) | [Full MP4](examples/fireworks.mp4) |
+| [Full MP4](examples/lotus_pond.mp4) | [Full MP4](examples/moon_valley.mp4) | [15-second loop MP4](examples/fireworks.mp4) |
 
 ## Quick start
 
@@ -142,11 +142,17 @@ the **Mode** button cycle glowing cell backgrounds, bright colored glyphs,
 and outline-only bursts over a traced skyline. The show loops during
 continuous playback, so clicks can carry across the 12-second seam.
 
+The demo is a seamless 15-second clip, and the README GIF repeats it
+continuously. At 0.8× speed, the scene's natural cycle takes 15 seconds.
+The 0.5-second sine overlap blends matching phases and trims the
+15.5-second source to one complete cycle.
+
 ```sh
 uv run ascii-animation --no-hud view fireworks
 uv run ascii-animation --display-mode glyphs view fireworks
-NON_INTERACTIVE=1 uv run ascii-animation --display-mode outline export fireworks --duration 12 \
-  --fps 30 --loop --loop-ease cut -o harbor-fireworks.mp4
+NON_INTERACTIVE=1 uv run ascii-animation --width 960 --height 540 --seed 0 \
+  --display-mode glyphs --speed 0.8 export fireworks --duration 15.5 --fps 30 \
+  --loop --loop-fade 0.5 --loop-ease sine -o harbor-fireworks-loop.mp4
 ```
 
 ## Convert an image
