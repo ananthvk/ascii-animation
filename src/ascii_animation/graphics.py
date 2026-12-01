@@ -5,8 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from .frame import Frame, Ink
-
-type Point = tuple[float, float]
+from .layout import Point as Point
 
 
 def _stroke(dx: float, dy: float) -> str:

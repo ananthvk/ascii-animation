@@ -25,7 +25,9 @@ from ascii_animation import (
     Transition,
     styled_text,
 )
+from ascii_animation.easing import smootherstep
 from ascii_animation.graphics import curve, label, line, rectangle, smooth_graph
+from ascii_animation.timeline import progress
 
 REVEAL_SECONDS = 1.35
 PERIOD_SECONDS = 4
@@ -45,11 +47,6 @@ class WaveOptions(BaseModel):
     period: float = Field(default=PERIOD_SECONDS, gt=0, allow_inf_nan=False)
     cycles: float = Field(default=CYCLES, gt=0, allow_inf_nan=False)
     title_size: float = Field(default=1, gt=0, allow_inf_nan=False)
-
-
-def quintic(progress: float) -> float:
-    """Ease with zero velocity and acceleration at both ends."""
-    return progress**3 * (10 + progress * (-15 + 6 * progress))
 
 
 @dataclass(frozen=True)
@@ -73,7 +70,7 @@ class SineWave(Scene[Model]):
     @override
     def easing_functions(self) -> Mapping[str, Callable[[float], float]]:
         """Add the quintic curve to this scene's loop options."""
-        return {"quintic": quintic}
+        return {"quintic": smootherstep}
 
     @override
     def help(self, model: Model) -> tuple[str, ...]:
@@ -154,7 +151,7 @@ class SineWave(Scene[Model]):
         styled_text(
             titles, *layout.cell(2, 28), hint, TextStyle(glyph=size, ink=Ink(fg=EDGE))
         )
-        reveal = min(model.time / REVEAL_SECONDS, 1)
+        reveal = progress(model.time, 0, REVEAL_SECONDS)
         phase = tau * model.time / self.options.period
 
         def path(t: float, offset: float = 0, scale: float = 1) -> tuple[float, float]:

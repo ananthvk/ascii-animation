@@ -1,8 +1,9 @@
 """Public scene-authoring API."""
 
+from .camera import Camera2D, DepthBuffer, PerspectiveCamera, Point3D, ProjectedPoint
 from .colors import RGB, RGBA, Color, ColorInput, Gradient
 from .frame import Frame, FrameEffect, GlyphSize, Ink, Layer
-from .layout import Layout
+from .layout import Layout, Point
 from .randomness import RandomKey, RandomSource
 from .runtime import (
     Context,
@@ -20,10 +21,21 @@ from .runtime import (
     Transition,
     ViewportResized,
 )
+from .sprites import Sprite
 from .text import TextStyle, styled_text
+from .timeline import Keyframe, Timeline
 from .tone import GlyphCycle, paint_intensity
 
 __all__ = [
+    "Camera2D",
+    "DepthBuffer",
+    "PerspectiveCamera",
+    "Point3D",
+    "ProjectedPoint",
+    "Point",
+    "Sprite",
+    "Keyframe",
+    "Timeline",
     "RGB",
     "RGBA",
     "Color",

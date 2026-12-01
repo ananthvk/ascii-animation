@@ -1,15 +1,16 @@
 """Timing shared by continuous playback and finite clips with an overlap."""
 
 import math
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
+from .easing import CURVES, linear, weight
+from .easing import EasingCurve as EasingCurve
 from .frame import Frame
 
 DEFAULT_FADE_SECONDS = 0.5
 type Easing = Literal["sine", "linear", "smoothstep", "cut"]
-type EasingCurve = Callable[[float], float]
 EASINGS: tuple[Easing, ...] = ("sine", "linear", "smoothstep", "cut")
 
 
@@ -44,17 +45,7 @@ class LoopSeam:
 
     def weight(self, progress: float) -> float:
         """Map seam progress to incoming image weight."""
-        t = min(1, max(0, progress))
-        if self.curve is not None and 0 < t < 1:
-            value = self.curve(t)
-            if not math.isfinite(value):
-                raise ValueError(f"Non-finite weight from easing {self.easing!r}")
-            return min(1, max(0, value))
-        if self.easing == "sine":
-            return (1 - math.cos(math.pi * t)) / 2
-        if self.easing == "smoothstep":
-            return t * t * (3 - 2 * t)
-        return t
+        return weight(progress, self.curve or CURVES.get(self.easing, linear))
 
 
 @dataclass(frozen=True)

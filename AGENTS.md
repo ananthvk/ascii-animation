@@ -2,7 +2,7 @@
 
 ## Project intent
 
-This repository builds a reusable Python framework for interactive and exported ASCII animations. Read [PLAN.md](PLAN.md) before making architectural changes. Resume implementation from [STEPS.md](STEPS.md), mark completed steps there, and commit each completed milestone with a conventional commit message. Read [DOCS.md](DOCS.md) for the runtime and scene contracts. The engine is the product; example animations are consumers of its public API.
+This repository builds a reusable Python framework for interactive and exported ASCII animations. Read [PLAN.md](PLAN.md) before making architectural changes. Resume implementation from [STEPS.md](STEPS.md), mark completed steps there, and commit each completed milestone with a conventional commit message. Read [DOCS.md](DOCS.md) for the runtime and scene contracts. Use [AGENTS_USER.md](AGENTS_USER.md) when authoring scenes with the published APIs. The engine is the product; example animations are consumers of its public API.
 
 Keep scene definitions as ordinary Python modules/classes. Do not introduce a required JSON scene format. New scenes should be discoverable from the project-root `scenes/` directory by default, or a configured alternative, without editing engine or viewer internals.
 
@@ -20,7 +20,7 @@ Keep scene definitions as ordinary Python modules/classes. Do not introduce a re
 - Put reusable 2D rasterization primitives (lines, paths/curves, and shapes) in the graphics layer. Scene scripts provide their own math, geometry, timing, and behavior; do not add scene-specific formulas to core graphics code.
 - Route pygame events through typed scene messages. Keep button gestures, key down/up, grid and viewport resizing, and scene help backend independent. Live scenes keep their model and clock across resizing. Continuous playback is the default. Repeat preview and clip looping are independent controls.
 - Write math fields and individual glyph changes to the logical cell buffers. Use opt-in dithering when mapping brightness to characters; explicit glyphs retain their identity.
-- Keep simulation ticks, viewer presentation, and output frame rate independent. Replay recordings from model checkpoints so presentation delays do not get baked into MP4s. Treat scene model values, shared arrays, and scene instances as immutable across updates. Use seeded randomness.
+- Keep simulation ticks, viewer presentation, and output frame rate independent. Replay recordings from model checkpoints so presentation delays do not get baked into MP4s. Treat scene model values, shared arrays, and scene instances as immutable across updates. Use `Context.random` to derive seeded streams. Keep event counts and seeds in immutable model state.
 - Allow cell grids to exceed pixel dimensions and keep pointer mapping tied to the actual raster geometry. Use configurable subcell coverage where smooth motion matters, with unchanged glyph identity across positions.
 - Keep authored geometry and particle motion in design units using `Context.layout`. Use explicit cell coordinates for simulations whose behavior depends on the grid. For overlay text, use `TextStyle` and sized glyphs.
 - Resolve config in order from engine defaults to scene defaults, environment, and explicit CLI values. Use `Scene.configure` for typed scene-specific options and `Scene.easing_functions` for named pure curves. Do not start the viewer in noninteractive mode.
@@ -84,6 +84,6 @@ When creating or revising an animation, inspect both the character output and re
 
 ## Documentation and privacy
 
-- Update the README for commands, PLAN.md for design decisions, and DOCS.md for supported types, options, and authoring contracts.
+- At the end of each change, update the affected Markdown docs. Keep README commands, PLAN.md decisions, STEPS.md checkpoints, and the developer and author guides current. Update DOCS.md with usage examples for new or changed public types and functions. Update this file and AGENTS_USER.md when workflow or authoring guidance changes.
 - Keep this guide focused on this repository's intended architecture and workflow.
 - Do not add local reference material, its paths, or its project names to tracked documentation or source files.

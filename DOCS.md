@@ -322,3 +322,164 @@ For headless input, provide a JSON list such as:
 Coordinates use the configured logical grid, and events carry the same
 fields described in the input table. Export timestamps refer to clip time,
 while inspection timestamps are scene time. Input gating still applies.
+
+## Colors, palettes, and fields
+
+`ascii_animation.colors` exposes common named swatches and a read-only
+`NAMED_COLORS` mapping. `named("sky-blue")` resolves a string name. Every
+`Color` is immutable RGBA with byte RGB and alpha from zero to one. `RGB`,
+`RGBA`, and `ColorInput` describe the tuples accepted by `as_color` and
+`Ink`. `HSL` uses degrees, normalized saturation, and normalized lightness.
+`HSV` uses degrees, normalized saturation, and normalized value.
+
+`Ink.foreground` and `Ink.background` return complete `Color` values. The
+frame stores RGB and opacity in separate arrays for efficient composition.
+Passing an RGBA color to `Ink` uses its alpha. Explicit `fg_alpha` or
+`bg_alpha` multiplies that alpha as coverage. An RGB-only background
+continues to default to transparent unless a background opacity is supplied.
+`Frame.fill_background` accepts a color and fills both background planes.
+
+```python
+from ascii_animation import Color, Frame, Ink
+from ascii_animation.colors import GOLD, as_color, named
+
+frame = Frame(20, 6)
+frame.fill_background(Color.from_hex("#151521"))
+brass = GOLD.darken(0.14).saturate(-0.18)
+highlight = brass.lighten(0.17).with_alpha(0.75)
+frame.put(4, 2, Ink("*", highlight))
+frame.put(5, 2, Ink("+", named("sky blue").shift_hue(-12).brightness(0.85)))
+
+rgb = as_color((120, 100, 60)).rgb
+tinted = Color.from_hsl(32, 0.8, 0.48)
+satellite = Color.from_hsv(235, 0.65, 0.8, alpha=0.75)
+hsl, hsv = tinted.to_hsl(), satellite.to_hsv()
+transition_color = brass.mix(satellite, 0.35)
+css = transition_color.to_hex(alpha=True)
+```
+
+`Gradient` interpolates channel values across ordered color stops.
+`from_colors` spaces stops evenly. `sample` returns a color for a scalar
+input. `planes` returns arrays matching a field's leading shape, with RGB
+on the last axis and normalized alpha in a separate plane. Use the alpha
+plane to preserve the glyph mask while fading the colored ink.
+
+```python
+import numpy as np
+
+from ascii_animation import Gradient, Ink
+from ascii_animation.colors import CYAN, NAVY, TRANSPARENT, WHITE
+
+# Inside view(model, ctx)
+x, y = ctx.layout().mesh()
+intensity = 0.5 + 0.5 * np.sin(x / 5 + y / 8 - model)
+palette = Gradient.from_colors(TRANSPARENT, NAVY.with_alpha(0.6), CYAN, WHITE)
+glint = palette.sample(0.85)
+frame = ctx.frame()
+ctx.paint(frame, intensity, Ink(fg=glint.with_alpha(1)))
+rgb, alpha = palette.planes(intensity)
+frame.fg[:] = rgb.reshape(-1, 3)
+frame.fa *= alpha.ravel()
+```
+
+## Keyed random streams
+
+`ctx.random` returns an immutable `RandomSource` for the configured seed.
+`RandomKey` is a string or integer. `seed_for` exposes the derived integer
+seed, `branch` creates a subsystem namespace, and `stream` and `numpy` create
+fresh local generators. The same keys always select the same starting stream
+in the same environment. Change an event count or a stable item ID to sample
+a new result, and keep mutable generators out of replay checkpoints.
+
+```python
+from ascii_animation import Context, RandomSource
+
+ctx = Context(80, 30, seed=42)
+weather = ctx.random.branch("weather")
+rain_seed = weather.seed_for("rain")
+rain = RandomSource(rain_seed)
+gust = weather.stream("gust", 17).uniform(-1, 1)
+drops = rain.numpy("initial-positions").uniform(0, 1, size=(100, 2))
+assert gust == weather.stream("gust", 17).uniform(-1, 1)
+```
+
+## Sprites and reuse
+
+`Sprite` is an immutable ASCII tile. Pass explicit rows or call
+`from_text` to dedent a multiline tile. A palette maps input symbols
+to `Ink`, including the replacement glyph. Space is transparent by default.
+`stamp` clips at the frame edge, supports horizontal or vertical flips,
+and can give every sprite cell a `GlyphSize`. The same tile can be drawn
+many times with different positions and fallback ink.
+
+```python
+from ascii_animation import Frame, GlyphSize, Ink, Sprite
+from ascii_animation.colors import CYAN, GOLD
+
+fish = Sprite.from_text("><>", palette={"<": Ink("<", GOLD)})
+frame = Frame(32, 8)
+fish.stamp(frame, 4, 2, ink=Ink(fg=CYAN))
+fish.stamp(frame, 18, 4, size=GlyphSize(2, 2), flip_x=True)
+```
+
+## Timing and staged motion
+
+`Keyframe[T]` binds a typed value to a simulation time. Its easing applies
+to the segment leaving that key. `Timeline[T]` takes ordered keys and a
+value interpolator. Call `sample` for a value or `crossed` to detect keys in
+`(previous, current]`. Use `progress` for a single timed reveal, `lerp` for
+scalar interpolation, and `periodic_between` to recover every periodic cue
+crossed by a tick. These functions keep no playback state.
+`easing.weight` evaluates any `EasingCurve` with exact endpoints. Built-in
+curve functions include `linear`, `sine`, `smoothstep`, and `smootherstep`.
+
+```python
+from ascii_animation import Keyframe, Timeline
+from ascii_animation.easing import sine, smoothstep, weight
+from ascii_animation.timeline import lerp, periodic_between, progress
+
+camera_x = Timeline((Keyframe(0.0, 20.0, sine), Keyframe(4.0, 48.0)), lerp)
+center_x = camera_x.sample(1.25)
+arrived = camera_x.crossed(3.9, 4.1)
+reveal = progress(2.0, start=1.0, duration=2.5, curve=smoothstep)
+beats = periodic_between(0.30, 0.61, 0.15)
+eased_opacity = weight(0.25, sine)
+```
+
+## Camera and depth helpers
+
+`Camera2D` maps world points into a `Layout`. It accepts a center, zoom,
+and rotation in degrees. `project` maps world to cells, and `unproject`
+does the reverse for pointer picking. Animate the inputs with a timeline
+if the camera itself should move.
+
+```python
+from ascii_animation import Camera2D, Layout
+
+layout = Layout(120, 48)
+camera = Camera2D(center=(40, 15), zoom=1.5, rotation_degrees=10)
+screen_point = camera.project((48, 12), layout)
+world_point = camera.unproject(screen_point, layout)
+```
+
+`PerspectiveCamera` takes camera-space `Point3D` tuples with positive Z
+forward and positive Y up. Set its aspect to the physical output aspect
+ratio. It rejects points outside the frustum and returns a
+`ProjectedPoint` with normalized viewport coordinates and depth.
+`DepthBuffer.put` draws the nearer sample into a cell.
+Call `clear` before reusing a depth buffer for another frame.
+These helpers handle point transforms and cell occlusion. Scene code
+still supplies world geometry, lighting, and surface sampling.
+
+```python
+from ascii_animation import DepthBuffer, Frame, Ink, Layout, PerspectiveCamera
+from ascii_animation.colors import IVORY
+
+layout = Layout(100, 50)
+frame = Frame(layout.cols, layout.rows)
+projector = PerspectiveCamera(fov_degrees=55, aspect=16 / 9, near=0.1, far=40)
+depth = DepthBuffer(frame.cols, frame.rows)
+for world_in_camera_space in ((0.3, 0.2, 4.5), (0.3, 0.2, 2.5)):
+    if projected := projector.project(world_in_camera_space):
+        depth.put(frame, *projected.cell(layout), projected.depth, Ink("*", IVORY))
+```

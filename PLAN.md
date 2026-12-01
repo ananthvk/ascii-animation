@@ -227,3 +227,11 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - Resolve engine defaults, scene defaults, environment variables, and explicit CLI or viewer settings in that order. Let scripts validate arbitrary user-provided scene values and register named easing functions.
 - Support noninteractive inspection and export with optional timestamped inputs. Refuse to open the viewer when noninteractive mode is set.
 - Allow built-in effects to target foreground, background, or both. A foreground-only glow uses neighboring low-opacity glyphs. Embers uses foreground effects so the night backdrop stays intact.
+
+## Shared scene authoring APIs
+
+- Make RGBA colors reusable across scenes through named swatches, hex and HSL/HSV conversion, opacity and color transforms, and scalar or vectorized gradients. Keep the RGB and alpha planes separate inside the framebuffer.
+- Give scenes an immutable random source derived from the configuration seed. Key streams by subsystem, object, or event so inspection and extra draws do not advance simulation randomness.
+- Provide generic glyph sprites, eased keyframes and time cues, and 2D camera transforms. Offer point projection and a cell depth buffer for perspective scenes while keeping world geometry, surfaces, and lighting scene-owned.
+- Include a math-only example that evaluates two radial waves over a 2D NumPy grid. It uses color and glyph quantization directly and demonstrates how field-based animation fits the same pipeline as geometry.
+- Maintain a dedicated scene-author agent guide and runnable usage examples as the public library grows.

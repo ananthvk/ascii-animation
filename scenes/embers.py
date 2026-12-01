@@ -30,6 +30,7 @@ from ascii_animation import (
 from ascii_animation.effects import Glitter, Glow
 from ascii_animation.graphics import ellipse, line, polygon
 from ascii_animation.particles import Particle, draw_particles
+from ascii_animation.timeline import periodic_between
 
 NIGHT = Color.from_hex("#0a0d16")
 FLOOR = Color.from_hex("#222334")
@@ -62,14 +63,20 @@ class Model:
     dither: bool = False
 
 
-def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
+def burst(
+    model: Model,
+    origin: tuple[float, float],
+    count: int,
+    *,
+    born: float | None = None,
+) -> Model:
     """Create a seed-stable group of sparks at a design position."""
     rng = model.random.stream("burst", model.burst_index)
     sparks = tuple(
         Particle(
             origin,
             (rng.uniform(-9, 9), rng.uniform(-10, -3)),
-            model.time,
+            model.time if born is None else born,
             rng.uniform(0.6, 1.8),
             Ink(rng.choice(".+*"), rng.choice((GOLD, EMBER))),
             LIFT,
@@ -108,14 +115,13 @@ class Embers(Scene[Model]):
         layout = Layout(*model.grid)
         match msg:
             case Tick():
+                cues = periodic_between(model.time, msg.seconds, EMISSION_SECONDS)
+                for cue in cues:
+                    model = burst(model, LANTERN_ORIGIN, count=2, born=cue)
+                    if model.holding and model.hover is not None:
+                        model = burst(model, model.hover, count=3, born=cue)
                 sparks = tuple(p for p in model.sparks if p.alive(msg.seconds))
                 model = replace(model, time=msg.seconds, sparks=sparks)
-                if int(msg.seconds / EMISSION_SECONDS + 1e-9) > int(
-                    (msg.number - 1) / msg.rate / EMISSION_SECONDS + 1e-9
-                ):
-                    model = burst(model, LANTERN_ORIGIN, count=2)
-                    if model.holding and model.hover is not None:
-                        model = burst(model, model.hover, count=3)
             case Pointer(kind="click", button=PointerButton.LEFT, x=x, y=y):
                 model = burst(model, layout.inverse(x, y), count=SPARKS_PER_BURST)
             case Pointer(kind="hold", button=PointerButton.LEFT, x=x, y=y, inside=True):
@@ -143,14 +149,16 @@ class Embers(Scene[Model]):
         layout = ctx.layout()
         x, y = LANTERN_ORIGIN
         x_cell, _ = layout.point(x, y)
-        _, floor = layout.point(x, y + 4)
+        floor_y = y + 4
+        _, floor = layout.point(x, floor_y)
         ground = ctx.frame()
-        row, col = np.ogrid[: ctx.rows, : ctx.cols]
-        # Use cell-relative widths so the reflection survives a density change.
-        distance = ((col - x_cell) / (ctx.cols * 0.27)) ** 2 + (
-            (row - floor) / (ctx.rows * 0.12)
+        grid_x, grid_y = layout.mesh()
+        # Work in design units so the reflection has the same physical width
+        # when new cells are added to the grid.
+        distance = ((grid_x - x) / (layout.design_cols * 0.27)) ** 2 + (
+            (grid_y - floor_y) / (layout.design_rows * 0.12)
         ) ** 2
-        reflection = np.where(row >= floor, REFLECTION_PEAK * np.exp(-distance), 0)
+        reflection = np.where(grid_y >= floor_y, REFLECTION_PEAK * np.exp(-distance), 0)
         ctx.paint(
             ground, reflection, Ink(fg=COPPER, fg_alpha=0.34), dither=model.dither
         )

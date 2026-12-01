@@ -6,7 +6,7 @@ interactively in pygame, inspect the character grid, and export MP4 clips.
 ```sh
 uv sync --locked
 uv run ascii-animation list
-uv run ascii-animation view sine_wave
+uv run ascii-animation view interference
 ```
 
 FFmpeg on your `PATH` with the `libx264` encoder is required for MP4. Preview and
@@ -105,13 +105,15 @@ For grayscale, use `--monochrome`. Logs go to stderr as JSON. Set
 
 ## Write a scene
 
-See [DOCS.md](DOCS.md) for the full scene API, input messages, and drawing examples.
+See [DOCS.md](DOCS.md) for the scene API, inputs, and examples for each helper.
+Use [AGENTS_USER.md](AGENTS_USER.md) to guide an agent that is writing animations
+with the library.
 
 Add a trusted Python file to `scenes/`, exposing a zero-argument `create_scene()`
 that returns a `Scene` subclass. Run it by filename stem. Use `--scenes` or
 `ASCII_SCENES` to point the engine at another directory.
 
-- `init(ctx)` creates the model. Seed local randomness from `ctx.seed`.
+- `init(ctx)` creates the model. Use `ctx.random` to derive deterministic random streams for this scene.
 - `update(model, msg)` returns a `Transition` with the next model. Messages
   include `Loaded`, `Tick`, `Pointer`, `Key`, and resize events. Use `InputEnabled` commands
   to gate input during an intro or for the whole scene.
@@ -123,7 +125,11 @@ that returns a `Scene` subclass. Run it by filename stem. Use `--scenes` or
   For density mapped glyphs, call `ctx.shade(brightness)` with a value from
   zero to one and optionally set `Scene.ramp`.
 - Write directly into the cell arrays or use `ctx.paint` for a sampled math
-  field with optional dithering.
+  field with optional dithering. Interference draws a pure 2D wave this way,
+  using `Layout.mesh` and a `Gradient`.
+- Use named RGBA colors from `ascii_animation.colors` and their HSL/HSV
+  transforms to set a palette. Use `Sprite`, `Timeline`, `Camera2D`,
+  `PerspectiveCamera`, and `DepthBuffer` for reusable scene behavior.
 - Apply effects with `Layer(frame, effects=(Glow(),))`. Effects run in order
   before a layer is composited. Use `channels="foreground"`, `"background"`,
   or `"both"` to select the affected planes. Use `Particle` and `draw_particles` for

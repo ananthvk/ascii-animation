@@ -132,6 +132,13 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 13: Scene authoring helpers and a math field
 
-- [ ] Add reusable sprites, keyframes and cues, and generic camera and depth helpers.
-- [ ] Build a vectorized 2D wave example directly from a mathematical field.
-- [ ] Document usage with examples and create the scene-author guide. Inspect the wave PNG, text grid, and exported clip.
+- [x] Add reusable sprites, keyframes and cues, and generic camera and depth helpers.
+- [x] Build a vectorized 2D wave example directly from a mathematical field.
+- [x] Document usage with examples and create the scene-author guide. Inspect the wave PNG, text grid, and exported clip.
+
+### Verification
+
+- Rendered and inspected the Interference PNG and text at 0.72 seconds and exported a four-second, 240-frame clip at 60 FPS. The uncompressed frame at four seconds matched time zero exactly.
+- Inspected the bundled Embers and Sine Wave output after moving them onto the shared color and timing APIs.
+- Loaded the complete AGENTS_USER.md example from a separate scenes directory and rendered it with the headless CLI.
+- All 38 focused tests, strict typing, Ruff, formatting, and spelling checks passed.

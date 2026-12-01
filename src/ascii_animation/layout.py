@@ -3,6 +3,9 @@
 import math
 from dataclasses import dataclass
 
+import numpy as np
+from numpy.typing import NDArray
+
 type Point = tuple[float, float]
 
 
@@ -33,6 +36,12 @@ class Layout:
         """Map to the nearest integer cell for drawing an individual glyph."""
         col, row = self.point(x, y)
         return round(col), round(row)
+
+    def mesh(self) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        """Return sparse X and Y arrays that broadcast to a design-space field."""
+        x = np.arange(self.cols, dtype=np.float64) * (self.design_cols / self.cols)
+        y = np.arange(self.rows, dtype=np.float64) * (self.design_rows / self.rows)
+        return x[None, :], y[:, None]
 
     def text_size(self, scale: float = 1) -> tuple[int, int]:
         """Measure a glyph box in cells for text sized in design units."""
