@@ -43,6 +43,9 @@ def configure(
     color: Annotated[
         bool, typer.Option("--color/--monochrome", envvar="ASCII_COLOR")
     ] = True,
+    dither: Annotated[
+        bool, typer.Option("--dither/--no-dither", envvar="ASCII_DITHER")
+    ] = False,
     log_format: Annotated[
         Literal["json", "text"], typer.Option(envvar="ASCII_LOG_FORMAT")
     ] = "json",
@@ -59,6 +62,7 @@ def configure(
             ramp=ramp,
             font=font,
             color=color,
+            dither=dither,
             log_format=log_format,
         )
     except ValidationError as error:

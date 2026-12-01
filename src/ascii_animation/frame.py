@@ -1,8 +1,8 @@
 """Character grids in row-major order. RGB uses bytes, alpha uses [0, 1]."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
@@ -51,6 +51,15 @@ class Frame:
             self.fg[i], self.bg[i] = ink.fg, ink.bg
             self.fa[i], self.ba[i] = ink.fg_alpha, ink.bg_alpha
 
+    def copy(self) -> Frame:
+        result = Frame(self.cols, self.rows)
+        result.glyph[:] = self.glyph
+        result.fg[:] = self.fg
+        result.bg[:] = self.bg
+        result.fa[:] = self.fa
+        result.ba[:] = self.ba
+        return result
+
     @property
     def nbytes(self) -> int:
         return sum(a.nbytes for a in (self.glyph, self.fg, self.bg, self.fa, self.ba))
@@ -61,11 +70,17 @@ class Frame:
         )
 
 
+class FrameEffect(Protocol):
+    """Same-grid transform. Treat the input as borrowed and read-only."""
+
+    def __call__(self, frame: Frame, /) -> Frame: ...
+
+
 @dataclass
 class Layer:
     frame: Frame
     blend: Blend = "over"
-    effects: tuple[Callable[[Frame], Frame], ...] = ()
+    effects: tuple[FrameEffect, ...] = ()
 
 
 def _over(
@@ -90,6 +105,8 @@ def compose(cols: int, rows: int, layers: Iterable[Layer]) -> Frame:
         if (src.cols, src.rows) != (cols, rows):
             raise ValueError("Layer dimensions differ from the scene")
         _over(out.bg, out.ba, src.bg, src.ba, layer.blend)
+        # A painted background blocks ink from lower layers. At overlaps
+        # the upper glyph supplies the shape for the cell's blended foreground.
         out.fa *= 1 - src.ba
         _over(out.fg, out.fa, src.fg, src.fa, layer.blend)
         visible = src.fa > 0

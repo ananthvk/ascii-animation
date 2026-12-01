@@ -47,9 +47,8 @@ This checklist is the continuation point for implementation. Update it as work l
 ## Later, outside the initial implementation
 
 - [ ] Add still image and video-to-ASCII conversion, including color and plain-text output.
-- [ ] Explore optional contrast normalization, dithering, and edge-aware glyph selection for media conversion.
+- [ ] Explore optional contrast normalization and edge-aware glyph selection for media conversion. Reuse ordered dithering from the math fields API.
 - [ ] Revisit disk-backed recording only if actual workloads justify it.
-- [ ] Add more effects (haze, blur, trails, ripples) as separate modules when a scene needs them.
 
 ## Decisions and implementation notes
 
@@ -75,6 +74,13 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 7: Direct drawing, built-in effects, and authoring docs
 
-- [ ] Add direct intensity and glyph animation helpers with optional ordered dithering.
-- [ ] Add composable blur, haze, trails, ripples, and glitter helpers. Keep custom effects in ordinary Python.
-- [ ] Document contracts and assumptions in code and the authoring guide. Inspect generated previews and compare engine capabilities against the animation styles reviewed.
+- [x] Add direct intensity and glyph animation helpers with optional ordered dithering.
+- [x] Add composable blur, haze, trails, ripples, and glitter helpers. Keep custom effects in ordinary Python.
+- [x] Document contracts and assumptions in code and the authoring guide. Inspect generated previews and compare engine capabilities against the animation styles reviewed.
+
+### Verification
+
+- Live playback passed the export time limit without resetting. Scripted SDL input exercised click and hold, help, key presses, viewport resize, and a live grid change.
+- FFprobe confirmed fixed 960 × 540 output for a recording captured across two grids, and 120 frames at 30 FPS for the dithered clip.
+- Reviewed help and density screenshots and compared dithered and plain text and PNG renders. The documented scope distinguishes cell rendering from 3D projection, lighting, and asset preparation.
+- The aggregate format, lint, type, spelling, and test checks passed with 17 focused tests.

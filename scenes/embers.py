@@ -5,8 +5,11 @@ from math import sin
 from random import Random
 from typing import override
 
+import numpy as np
+
 from ascii_animation import (
     Context,
+    GlyphCycle,
     GridResized,
     Ink,
     Key,
@@ -18,7 +21,7 @@ from ascii_animation import (
     Tick,
     Transition,
 )
-from ascii_animation.effects import Glow
+from ascii_animation.effects import Glitter, Glow
 from ascii_animation.graphics import ellipse, label, line, polygon
 from ascii_animation.particles import Particle, draw_particles
 
@@ -32,6 +35,9 @@ PALE = (232, 226, 205)
 EMIT_EVERY_TICKS = 9
 SPARKS_PER_BURST = 12
 LIFT = (0.0, -2.0)
+FLAME = GlyphCycle("#@*+*@", 0.11)
+REFLECTION_PEAK = 0.34
+GLINTS_PER_SECOND = 6
 
 
 @dataclass(frozen=True)
@@ -42,6 +48,7 @@ class Model:
     sparks: tuple[Particle, ...] = ()
     hover: tuple[int, int] | None = None
     holding: bool = False
+    dither: bool = False
 
 
 def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
@@ -63,15 +70,17 @@ def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
 class Embers(Scene[Model]):
     @override
     def help(self, model: Model) -> tuple[str, ...]:
+        dither_status = "on" if model.dither else "off"
         return (
             "Left click: scatter sparks.",
             "Hold left or drag: feed the fire at the pointer.",
             "Right click or C: clear sparks.",
+            f"D: toggle ground dithering ({dither_status}).",
         )
 
     @override
     def init(self, ctx: Context) -> Model:
-        return Model((ctx.cols // 2, ctx.rows * 0.68), ctx.seed)
+        return Model((ctx.cols // 2, ctx.rows * 0.68), ctx.seed, dither=ctx.dither)
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
@@ -93,6 +102,8 @@ class Embers(Scene[Model]):
                 model = replace(model, holding=False)
             case Pointer(kind="click", button=PointerButton.RIGHT) | Key("c", "down"):
                 model = replace(model, sparks=())
+            case Key("d", "down"):
+                model = replace(model, dither=not model.dither)
             case Pointer(kind="hover", x=x, y=y):
                 model = replace(model, hover=(x, y))
             case Pointer(kind="leave"):
@@ -129,6 +140,16 @@ class Embers(Scene[Model]):
         night.ba[:] = 1
         x, y = model.source
         floor = min(ctx.rows - 2, y + 4)
+        ground = ctx.frame()
+        row, col = np.ogrid[: ctx.rows, : ctx.cols]
+        # Use cell-relative widths so the reflection survives a density change.
+        distance = ((col - x) / (ctx.cols * 0.27)) ** 2 + (
+            (row - floor) / (ctx.rows * 0.12)
+        ) ** 2
+        reflection = np.where(row >= floor, REFLECTION_PEAK * np.exp(-distance), 0)
+        ctx.paint(
+            ground, reflection, Ink(fg=COPPER, fg_alpha=0.34), dither=model.dither
+        )
         line(lamp, (0, floor), (ctx.cols - 1, floor), Ink(".", FLOOR))
         ellipse(lamp, (x, floor), (ctx.cols * 0.28, 1), Ink(".", FLOOR))
         outline = [
@@ -148,13 +169,19 @@ class Embers(Scene[Model]):
             Ink(ctx.shade(0.72), EMBER),
             fill=True,
         )
-        light.put(round(x), round(y), Ink("@", GOLD))
+        light.put(round(x), round(y), Ink(FLAME.at(model.time), GOLD))
         if model.hover is not None:
             light.put(*model.hover, Ink("+", COPPER, fg_alpha=0.34))
         draw_particles(light, model.sparks, model.time)
         label(lamp, 2, 1, "EMBER / LANTERN", Ink(fg=PALE))
         label(lamp, 2, ctx.rows - 2, "CLICK TO SCATTER SPARKS", Ink(fg=COOL))
-        return Layer(night), Layer(lamp), Layer(light, effects=(Glow(),))
+        glints = Glitter(phase=int(model.time * GLINTS_PER_SECOND), seed=ctx.seed)
+        return (
+            Layer(night),
+            Layer(ground),
+            Layer(lamp),
+            Layer(light, effects=(glints, Glow())),
+        )
 
 
 def create_scene() -> Embers:

@@ -103,6 +103,7 @@ def encode(
             "+faststart",
             str(temp),
         ]
+        # Write stderr to disk so a noisy encoder cannot block the input pipe.
         with (
             log_path.open("wb") as errors,
             subprocess.Popen(

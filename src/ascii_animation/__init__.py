@@ -1,6 +1,6 @@
 """Public scene-authoring API."""
 
-from .frame import Frame, Ink, Layer
+from .frame import Frame, FrameEffect, Ink, Layer
 from .runtime import (
     Context,
     GridResized,
@@ -16,8 +16,12 @@ from .runtime import (
     Transition,
     ViewportResized,
 )
+from .tone import GlyphCycle, paint_intensity
 
 __all__ = [
+    "FrameEffect",
+    "GlyphCycle",
+    "paint_intensity",
     "ViewportResized",
     "SceneEvent",
     "PointerButton",

@@ -27,12 +27,7 @@ class Glow:
 
     def __call__(self, frame: Frame) -> Frame:
         """Copy the input, adding a halo wherever it has a transparent background."""
-        result = Frame(frame.cols, frame.rows)
-        result.glyph[:] = frame.glyph
-        result.fg[:] = frame.fg
-        result.fa[:] = frame.fa
-        result.bg[:] = frame.bg
-        result.ba[:] = frame.ba
+        result = frame.copy()
         size = frame.rows, frame.cols
         ink = (frame.fa * (frame.glyph != " ")).reshape(size)
         source = frame.fg.reshape(*size, 3)

@@ -22,8 +22,8 @@ The framework is an engine and component library. Individual animations are sepa
 - Support colored and monochrome character output.
 - Compose a scene from a background/base and ordered layers. Each cell supports a character, foreground and background color, separate foreground and background opacity, and configurable blending where applicable.
 - Make effects such as glow, haze, blur, trails, glitter, particles, and water ripples optional, attachable components.
-- Let scenes receive input events so future animations can react to clicks, keys, or pointer movement.
-- Provide a live pygame viewer with playback controls and a way to move between available animation scripts.
+- Let scenes receive typed pointer and keyboard gestures, grid and viewport changes, and custom application messages. Let scenes supply their own help.
+- Provide continuous live playback, playback and recording controls, scene switching, on-demand help, and live cell density adjustment.
 - Render a scene offline to MP4 at a selected size, frame rate, duration, and ASCII cell/glyph settings. Export and preview must use the same scene and rendering behavior.
 - Support live recording: start, pause/resume, and stop capture, followed by video encoding at a configurable output resolution and FPS.
 - Discover animation scripts from a project-root `scenes/` directory by default, configurable as needed, so adding a scene does not require editing framework code.
@@ -122,7 +122,7 @@ Frame representation (NumPy-backed character, color, and coverage data)
 - Text inspection should expose the actual character grid; image inspection should save a view of the frame for visual debugging.
 - Cell dimensions, character aspect ratio, font choice, and output pixel dimensions should be explicit settings rather than hidden assumptions.
 - Define a global default glyph ramp/character set for density mapping, with a per-scene override when a scene needs a different look. A glyph ramp is an ordered set of characters from visually sparse/light to dense/dark (starter default: `" .:-=+*#@"`; character ink density depends on the selected font). Raw cell characters remain explicitly controllable by scene code.
-- Treat luminance-to-glyph mapping as one rendering/conversion strategy, not as the definition of a scene's character data. Image/video conversion can later add configurable luminance weighting, contrast normalization, dithering, and edge-aware directional glyph selection as separate strategies.
+- Support direct per-cell edits and sampled math fields as alternatives to primitives. A field can use ordered dithering, and a scene can select or animate explicit glyphs independently. Media conversion can later add luminance weighting, contrast normalization, and edge-aware glyph selection.
 - Cache glyph surfaces. Evaluate a pre-rendered glyph texture atlas for pygame display and export if profiling shows font rendering is material; avoid rendering each character from a font on every frame.
 
 ### Effects and particles
@@ -130,14 +130,16 @@ Frame representation (NumPy-backed character, color, and coverage data)
 - Effects are modular components with typed configuration and a defined update/render/composition boundary.
 - A reusable particle system should support common particles (position, velocity, lifetime, appearance, and optional acceleration) and be usable for glitter, sparks, rain, bubbles, and similar effects.
 - Trails and ripples may need frame history or a field simulation; they should build on shared effect/frame interfaces where practical rather than being forced into the basic particle model.
-- Glow, haze, blur, trails, and water ripples should be separate optional modules. Not every effect needs to be implemented in the first milestone.
+- Provide separate optional transforms for glow, haze, blur, trails, ripples, and glitter. Scene authors can attach any same-grid callable that preserves its input. Effects with history or time receive it explicitly.
 - Effects should be deterministic under a scene-controlled random seed when rendering/export needs repeatability.
 
 ### Input and interactive playback
 
 - Normalize pygame input into framework-level events before delivering them to a scene, so scene behavior is not tightly coupled to the pygame event API.
 - Use pygame for the initial viewer and event loop; it is already the display/rendering dependency and provides windowing, input, and surface operations suited to this project. Keep the viewer boundary replaceable if later needs justify another toolkit.
-- The initial viewer should support play/pause, restart, previous/next scene, and recording controls (start, pause/resume, stop, export).
+- The viewer supports continuous play, pause, explicit restart, scene switching, help, and recording. Export duration only applies to clips.
+- Provide left, middle, and right button press, hold, release, and click, plus hover and leave. Pass keyboard down/up and modifiers to scenes. Keep custom event types open to scene and application code.
+- Keep viewport size in pixels independent of ASCII rows and columns. Resizing sends explicit messages through update while preserving scene time and model.
 - Scene input should affect model state through normalized messages (for example, pointer position, hover coordinates, click-triggered ripple) without coupling scene code to pygame or changing the renderer contract.
 - Scene scripts can enable or disable input handling as their own state changes. The runtime routes messages consistently; the scene decides whether to act on them.
 - Offline export is driven by deterministic scene time and optional scripted messages. Live recording captures what the interactive viewer renders, including interactive changes; export should not silently invent user input.
@@ -203,7 +205,7 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - Configure through environment variables as well as CLI options; CLI options override environment values.
 - Use `structlog` JSON output by default, with a centralized one-line choice for text output. Keep logs out of the frame-rendering hot path.
 - Use a tracked pre-commit configuration and document its installation.
-- Use descriptive named constants for meaningful tunable values; allow clear, conventional literals inline.
+- Use descriptive named constants for meaningful tunable values. Use PEP 8 comments to capture non-obvious assumptions and reasoning, and `@override` for scene methods implementing the public interface.
 
 ## Not in the first milestone
 

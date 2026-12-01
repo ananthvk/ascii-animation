@@ -36,6 +36,7 @@ class Rasterizer:
         self.font_name = font
         self.cell_w, self.cell_h = width // cols, height // rows
         self.content = pygame.Rect(0, 0, cols * self.cell_w, rows * self.cell_h)
+        # Keep a uniform integer cell size so glyphs and pointer hits align.
         self.content.center = width // 2, height // 2
         self.font = pygame.font.SysFont(font, self.cell_h)
         self._glyph = lru_cache(maxsize=GLYPH_CACHE_SIZE)(self._make_glyph)

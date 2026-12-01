@@ -23,6 +23,7 @@ def load_scene(path: Path) -> Scene[object]:
     if spec is None or spec.loader is None:
         raise ValueError(f"Cannot load scene file {path}")
     module = module_from_spec(spec)
+    # Dataclass decorators and annotations may look up their module by name.
     sys.modules[name] = module
     try:
         spec.loader.exec_module(module)

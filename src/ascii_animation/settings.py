@@ -41,6 +41,7 @@ class Settings(BaseModel):
     ramp: str = DEFAULT_RAMP
     font: str = "monospace"
     color: bool = True
+    dither: bool = False
     log_format: Literal["json", "text"] = "json"
 
     @field_validator("ramp")
@@ -57,7 +58,7 @@ class Settings(BaseModel):
         return self
 
     def context(self) -> Context:
-        return Context(self.cols, self.rows, self.seed, self.ramp)
+        return Context(self.cols, self.rows, self.seed, self.ramp, self.dither)
 
     def rasterizer(
         self, width: int | None = None, height: int | None = None

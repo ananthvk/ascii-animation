@@ -5,7 +5,10 @@ from dataclasses import dataclass, replace
 from enum import IntEnum
 from typing import Literal
 
-from .frame import DEFAULT_RAMP, Frame, Layer, compose
+from numpy.typing import ArrayLike
+
+from .frame import DEFAULT_RAMP, Frame, Ink, Layer, compose
+from .tone import DEFAULT_INK, paint_intensity
 
 TICKS_PER_SECOND = 60
 
@@ -16,12 +19,30 @@ class Context:
     rows: int
     seed: int = 0
     ramp: str = DEFAULT_RAMP
+    dither: bool = False
 
     def frame(self) -> Frame:
         return Frame(self.cols, self.rows)
 
+    def paint(
+        self,
+        frame: Frame,
+        values: ArrayLike,
+        ink: Ink = DEFAULT_INK,
+        *,
+        dither: bool | None = None,
+    ) -> None:
+        paint_intensity(
+            frame,
+            values,
+            ink,
+            ramp=self.ramp,
+            dither=self.dither if dither is None else dither,
+        )
+
     def shade(self, brightness: float) -> str:
-        return self.ramp[round(max(0, min(1, brightness)) * (len(self.ramp) - 1))]
+        level = max(0, min(1, brightness)) * (len(self.ramp) - 1)
+        return self.ramp[math.floor(level + 0.5)]
 
 
 class SceneEvent:
@@ -119,7 +140,7 @@ class Scene[M](ABC):
 class Runtime[M]:
     def __init__(self, scene: Scene[M], ctx: Context) -> None:
         self.scene = scene
-        self.ctx = Context(ctx.cols, ctx.rows, ctx.seed, scene.ramp or ctx.ramp)
+        self.ctx = replace(ctx, ramp=scene.ramp if scene.ramp is not None else ctx.ramp)
         self.viewport: tuple[int, int] | None = None
         self.reset()
 
@@ -151,7 +172,7 @@ class Runtime[M]:
             raise ValueError("Grid dimensions must be positive")
         previous = self.ctx.cols, self.ctx.rows
         if previous != (cols, rows):
-            # Resize the view context first so replies can use the new dimensions.
+            # Preserve the model and clock; scenes decide how to remap cell state.
             self.ctx = replace(self.ctx, cols=cols, rows=rows)
             self.send(GridResized(previous, cols, rows))
 

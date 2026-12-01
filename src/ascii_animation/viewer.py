@@ -440,15 +440,19 @@ class Viewer:
                 self.help_scroll = max(0, self.help_scroll - event.y)
             return True
         now = monotonic()
+        if event.type == pygame.WINDOWLEAVE:
+            x, y, _ = self.pointer.position
+            for message in self.pointer.motion((x, y, False), now):
+                self.runtime.send(message)
         if event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == pygame.BUTTON_LEFT and self._toolbar_click(
                 event, screen
             ):
                 return True
             if self.runtime.input_enabled:
-                message = self.pointer.press(event.button, now, self._cell(event.pos))
-                if message is not None:
-                    self.runtime.send(message)
+                pressed = self.pointer.press(event.button, now, self._cell(event.pos))
+                if pressed is not None:
+                    self.runtime.send(pressed)
         elif event.type == pygame.MOUSEBUTTONUP:
             for message in self.pointer.release(
                 event.button, now, self._cell(event.pos)

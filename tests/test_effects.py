@@ -1,7 +1,8 @@
 import pytest
 
-from ascii_animation import Frame, Ink
-from ascii_animation.effects import Glow
+from ascii_animation import Frame, Ink, Layer
+from ascii_animation.effects import Blur, Glow, Haze, Ripple, Trail
+from ascii_animation.frame import compose
 from ascii_animation.particles import Particle
 
 
@@ -20,3 +21,50 @@ def test_particle_uses_age_for_motion_and_expiration() -> None:
     assert spark.position(2) == (7, 5)
     assert spark.alive(2)
     assert not spark.alive(3)
+
+
+def test_blur_uses_alpha_weighted_color_without_moving_glyphs() -> None:
+    source = Frame(5, 5)
+    source.put(2, 2, Ink("@", bg=(140, 50, 0), bg_alpha=1))
+    result = Blur()(source)
+    assert result.text() == source.text()
+    assert result.ba[13] == pytest.approx(1 / 9)
+    assert tuple(result.bg[13]) == (140, 50, 0)
+    assert result.fa[13] == 0
+
+
+def test_trail_and_custom_effect_remain_independent_of_render_order() -> None:
+    old, present = Frame(2, 1), Frame(2, 1)
+    old.put(0, 0, Ink("+"))
+    present.put(1, 0, Ink("*"))
+
+    def recolor(frame: Frame) -> Frame:
+        result = frame.copy()
+        result.fg[:] = (255, 0, 0)
+        return result
+
+    layer = Layer(present, effects=(Trail((old,)), recolor))
+    for _ in range(2):
+        out = compose(2, 1, (layer,))
+        assert out.text() == "+*"
+        assert tuple(out.fg[0]) == (255, 0, 0)
+        assert out.fa[0] == pytest.approx(0.5)
+        assert old.fa[0] == 1
+
+
+def test_haze_applies_veil_without_replacing_the_glyph() -> None:
+    source = Frame(1, 1)
+    source.put(0, 0, Ink("x"))
+    result = Haze((10, 20, 30), 0.25)(source)
+    assert result.text() == "x"
+    assert result.fa[0] == pytest.approx(0.75)
+    assert tuple(result.bg[0]) == (10, 20, 30)
+
+
+def test_ripple_moves_a_ring_of_cells_with_their_style() -> None:
+    source = Frame(11, 1)
+    source.put(2, 0, Ink("x", (120, 50, 10)))
+    result = Ripple((0, 0), age=1, speed=2, width=2, amplitude=2)(source)
+    assert result.glyph[3] == "x"
+    assert tuple(result.fg[3]) == (120, 50, 10)
+    assert source.glyph[3] == " "
