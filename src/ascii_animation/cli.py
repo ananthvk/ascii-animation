@@ -19,6 +19,7 @@ from .settings import (
     DEFAULT_ROWS,
     DEFAULT_WIDTH,
     Settings,
+    default_scene_directory,
 )
 from .video import encode, timed_frames
 
@@ -28,9 +29,9 @@ app = typer.Typer(no_args_is_help=True, add_completion=False)
 @app.callback()
 def configure(
     ctx: typer.Context,
-    directory: Annotated[Path, typer.Option("--scenes", envvar="ASCII_SCENES")] = Path(
-        "scenes"
-    ),
+    directory: Annotated[
+        Path | None, typer.Option("--scenes", envvar="ASCII_SCENES")
+    ] = None,
     width: Annotated[int, typer.Option(envvar="ASCII_WIDTH")] = DEFAULT_WIDTH,
     height: Annotated[int, typer.Option(envvar="ASCII_HEIGHT")] = DEFAULT_HEIGHT,
     cols: Annotated[int, typer.Option(envvar="ASCII_COLS")] = DEFAULT_COLS,
@@ -48,7 +49,7 @@ def configure(
 ) -> None:
     try:
         ctx.obj = Settings(
-            directory=directory,
+            directory=default_scene_directory() if directory is None else directory,
             width=width,
             height=height,
             cols=cols,

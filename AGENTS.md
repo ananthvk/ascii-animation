@@ -2,7 +2,7 @@
 
 ## Project intent
 
-This repository builds a reusable Python framework for interactive and exported ASCII animations. Read [PLAN.md](PLAN.md) before making architectural changes. The engine is the product; example animations are consumers of its public API.
+This repository builds a reusable Python framework for interactive and exported ASCII animations. Read [PLAN.md](PLAN.md) before making architectural changes. Resume implementation from [STEPS.md](STEPS.md), mark completed steps there, and commit each completed milestone with a conventional commit message. The engine is the product; example animations are consumers of its public API.
 
 Keep scene definitions as ordinary Python modules/classes. Do not introduce a required JSON scene format. New scenes should be discoverable from the project-root `scenes/` directory by default, or a configured alternative, without editing engine or viewer internals.
 
@@ -32,7 +32,7 @@ Keep scene definitions as ordinary Python modules/classes. Do not introduce a re
 
 ### Add a scene
 
-1. Create a standalone Python module under the project-root `scenes/` directory (or configured alternative).
+1. Create a standalone Python module under the project-root `scenes/` directory (or configured alternative). Expose a zero-argument `create_scene()` factory.
 2. Implement the scene factory/protocol and Elm Architecture model, messages, update, view, and optional commands.
 3. Keep scene-specific math and object behavior in the scene or reusable scene components; do not add scene-specific branches to the core renderer.
 4. Add focused tests when the scene demonstrates reusable engine behavior or deterministic transitions.
@@ -75,7 +75,7 @@ The framework should provide agent-friendly inspection commands/tools that can:
 - render a chosen frame/time without launching the interactive viewer;
 - optionally create a short diagnostic clip or frame sequence for inspection.
 
-When creating or revising an animation, inspect both the character output and rendered image at representative timestamps, then adjust the scene and inspect again. This visual iteration is a required workflow for scene authoring once the engine tools exist.
+When creating or revising an animation, inspect both the character output and rendered image at representative timestamps, then adjust the scene and inspect again. Save diagnostic renders to a local ignored output location. This visual iteration is a required workflow for scene authoring once the engine tools exist.
 
 ## Documentation and privacy
 

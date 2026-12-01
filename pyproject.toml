@@ -53,12 +53,12 @@ indent-style = "space"
 [tool.mypy]
 python_version = "3.14"
 strict = true
-files = ["src"]
+files = ["src", "scenes", "tests"]
 
 [tool.taskipy.tasks]
 format = "ruff format . && ruff check --fix ."
 lint = "ruff check ."
-typecheck = "mypy --strict src"
+typecheck = "mypy"
 test = "pytest -q"
 codespell = "codespell AGENTS.md PLAN.md STEPS.md README.md src scenes tests"
-check = "task format && task lint && task typecheck && task test && task codespell"
+check = "ruff format --check . && task lint && task typecheck && task test && task codespell"

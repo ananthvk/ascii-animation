@@ -37,19 +37,19 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 5: Effects, docs, and developer workflow
 
-- [ ] Add one attachable effect and a small reusable particle system demonstration, keeping effects optional and separate from core composition.
-- [ ] Configure structlog JSON output by default with a centralized text-rendering switch; keep logging out of frame/pixel loops.
-- [ ] Add tracked pre-commit configuration and setup instructions for formatting, linting, and strict typing.
-- [ ] Document installation, architecture, scene authoring, commands, environment variables, viewer controls, debugging/inspection, recording, and MP4 export in README/docs and AGENTS.md.
-- [ ] Run relevant checks (format/lint/typecheck and targeted pytest) and fix findings.
-- [ ] Review the final diff and ensure no local reference material or identifying details were added to tracked files.
+- [x] Add one attachable effect and a small reusable particle system demonstration, keeping effects optional and separate from core composition.
+- [x] Configure structlog JSON output by default with a centralized text-rendering switch; keep logging out of frame/pixel loops.
+- [x] Add tracked pre-commit configuration and setup instructions for formatting, linting, and strict typing.
+- [x] Document installation, architecture, scene authoring, commands, environment variables, viewer controls, debugging/inspection, recording, and MP4 export in README/docs and AGENTS.md.
+- [x] Run relevant checks (format/lint/typecheck and targeted pytest) and fix findings.
+- [x] Review the final diff and ensure no local reference material or identifying details were added to tracked files.
 
 ## Later, outside the initial implementation
 
 - [ ] Add still image and video-to-ASCII conversion, including color and plain-text output.
 - [ ] Explore optional contrast normalization, dithering, and edge-aware glyph selection for media conversion.
 - [ ] Revisit disk-backed recording only if actual workloads justify it.
-- [ ] Add broader effects (glow, haze, blur, trails, ripples) as separate modules when a scene needs them.
+- [ ] Add more effects (haze, blur, trails, ripples) as separate modules when a scene needs them.
 
 ## Decisions and implementation notes
 
@@ -58,3 +58,11 @@ This checklist is the continuation point for implementation. Update it as work l
 - Keep tests focused on stable math and core contracts; do not optimize for coverage metrics or add brittle screenshot snapshots.
 - Use descriptive named constants for meaningful tunable values. Avoid unexplained numeric literals.
 - Keep this file current as each milestone/task completes so another run can resume without reconstructing context.
+
+## Initial version verification
+
+- `uv run --locked task check` passed formatting, lint, strict mypy, spelling, and seven pytest cases.
+- Inspected PNG and text output at representative times in both scenes and a frame decoded from the sine wave MP4. FFprobe confirmed 120 frames at 960 × 540 and 30 FPS.
+- Exercised scene switching, pointer messages, playback pause, recording controls, offline export, and recording export through SDL dummy video. The recording was encoded at 1280 × 720 from the 960 × 540 viewer.
+- The initial viewer encodes synchronously. Recording is memory backed and the final character grid resolves to one glyph per cell.
+- Wrapper and input setup remain separate from scene code. For visual checks or new scenes, see the command examples in the README.

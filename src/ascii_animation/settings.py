@@ -21,10 +21,17 @@ DEFAULT_FPS = 30
 DEFAULT_DURATION = 4.0
 
 
+def default_scene_directory() -> Path:
+    checkout = Path(__file__).resolve().parents[2]
+    if (checkout / "pyproject.toml").is_file() and (checkout / "scenes").is_dir():
+        return checkout / "scenes"
+    return Path("scenes")
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    directory: Path = Path("scenes")
+    directory: Path = default_scene_directory()
     width: PositiveInt = DEFAULT_WIDTH
     height: PositiveInt = DEFAULT_HEIGHT
     cols: PositiveInt = DEFAULT_COLS
