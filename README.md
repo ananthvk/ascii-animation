@@ -98,6 +98,23 @@ NON_INTERACTIVE=1 uv run ascii-animation export lotus_pond --duration 24 \
   --fps 30 --loop --loop-ease cut -o lotus-pond.mp4
 ```
 
+## Moon Valley
+
+A waterfall threads around a rock ledge into a moonlit pool. Under an old
+tree, grass and leaves stir while mist drifts between three mountain ridges.
+The scene loops naturally every 24 seconds.
+
+Press **F** to switch between colored cell backgrounds and colored glyphs
+on an empty background. Use `foreground_only=true` to start in glyph-only
+mode, including for headless inspection and export.
+
+```sh
+uv run ascii-animation --no-hud view moon_valley
+uv run ascii-animation --scene-option foreground_only=true view moon_valley
+NON_INTERACTIVE=1 uv run ascii-animation export moon_valley --duration 24 \
+  --fps 30 --loop --loop-ease cut -o moon-valley.mp4
+```
+
 ## Convert an image
 
 ```sh

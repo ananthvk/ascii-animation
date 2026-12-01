@@ -202,3 +202,12 @@ This checklist is the continuation point for implementation. Update it as work l
 - [x] Add a foreground-only presentation with a live toggle and a scene
   option. Verify transparent cell backgrounds and longer rain strokes on a
   282 × 105 grid.
+
+## Bundled scene: Moon Valley
+
+- [x] Draw a fixed moonlit valley with procedural terrain, a meadow, and a
+  split waterfall. Animate its pool, spray, mist, grass, and canopy edges.
+- [x] Switch between colored cells and glyph-only ink with **F** or the
+  `foreground_only` scene option.
+- [x] Inspect PNGs, plain-text frames, and contact sheets across three passes.
+  Verify the natural 24-second seam and export both modes at 30 FPS.
