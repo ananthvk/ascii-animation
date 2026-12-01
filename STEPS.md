@@ -122,3 +122,16 @@ This checklist is the continuation point for implementation. Update it as work l
 - Exercised grid resizing, speed steps, HUD hiding, and fullscreen entry and exit in the pygame viewer. Verified that recording speed changes keep the output sample cadence.
 - Checked scene-default, environment, and CLI precedence. Exported headlessly at 24 FPS with a named scene easing and replayed typed input in inspection.
 - Verified concise docstrings on every class and function in source, scenes and tests. All 30 tests, type, format, lint, and spelling checks passed.
+
+## Milestone 12: Shared color and deterministic random APIs
+
+- [x] Add immutable RGBA colors, a named palette, hue and brightness transforms, and color gradients.
+- [x] Accept RGBA ink while keeping existing RGB and alpha calls compatible.
+- [x] Add seed-derived random streams and use them in Embers and Glitter.
+- [x] Verify conversions, alpha handling, and replay-safe random sampling.
+
+## Milestone 13: Scene authoring helpers and a math field
+
+- [ ] Add reusable sprites, keyframes and cues, and generic camera and depth helpers.
+- [ ] Build a vectorized 2D wave example directly from a mathematical field.
+- [ ] Document usage with examples and create the scene-author guide. Inspect the wave PNG, text grid, and exported clip.

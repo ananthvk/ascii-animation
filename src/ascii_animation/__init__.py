@@ -1,7 +1,9 @@
 """Public scene-authoring API."""
 
+from .colors import RGB, RGBA, Color, ColorInput, Gradient
 from .frame import Frame, FrameEffect, GlyphSize, Ink, Layer
 from .layout import Layout
+from .randomness import RandomKey, RandomSource
 from .runtime import (
     Context,
     DrawingOptionsChanged,
@@ -22,6 +24,13 @@ from .text import TextStyle, styled_text
 from .tone import GlyphCycle, paint_intensity
 
 __all__ = [
+    "RGB",
+    "RGBA",
+    "Color",
+    "ColorInput",
+    "Gradient",
+    "RandomKey",
+    "RandomSource",
     "GlyphSize",
     "Layout",
     "TextStyle",

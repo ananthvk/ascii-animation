@@ -7,32 +7,72 @@ from typing import Literal, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-type RGB = tuple[int, int, int]
+from .colors import BLACK as BLACK_COLOR
+from .colors import RGB as RGB
+from .colors import WHITE as WHITE_COLOR
+from .colors import Color, ColorInput, as_color, validate_rgb
+
 type Blend = Literal["over", "add"]
 type Floats = NDArray[np.float32]
-WHITE: RGB = (255, 255, 255)
-BLACK: RGB = (0, 0, 0)
+WHITE = WHITE_COLOR.rgb
+BLACK = BLACK_COLOR.rgb
 DEFAULT_RAMP = " .:-=+*#@"
 
 
-@dataclass(frozen=True)
+def _ink_channels(
+    value: ColorInput,
+    opacity: float | None,
+    default_opacity: float,
+) -> tuple[RGB, float]:
+    """Separate color and opacity while preserving legacy RGB defaults."""
+    if not isinstance(value, Color) and len(value) == 3:
+        validate_rgb(value)
+        return value, default_opacity if opacity is None else opacity
+    color = as_color(value)
+    return color.rgb, color.alpha if opacity is None else color.alpha * opacity
+
+
+@dataclass(frozen=True, init=False)
 class Ink:
-    """Describe a glyph with independent foreground and background opacity."""
+    """Describe a glyph with independent RGBA foreground and background."""
 
-    glyph: str = "*"
-    fg: RGB = WHITE
-    bg: RGB = BLACK
-    fg_alpha: float = 1
-    bg_alpha: float = 0
+    glyph: str
+    fg: RGB
+    bg: RGB
+    fg_alpha: float
+    bg_alpha: float
 
-    def __post_init__(self) -> None:
-        """Validate that the glyph and channels fit the cell representation."""
-        if len(self.glyph) != 1 or not self.glyph.isprintable():
+    def __init__(
+        self,
+        glyph: str = "*",
+        fg: ColorInput = WHITE,
+        bg: ColorInput = BLACK,
+        fg_alpha: float | None = None,
+        bg_alpha: float | None = None,
+    ) -> None:
+        """Normalize RGB or RGBA into the compact cell storage planes."""
+        if len(glyph) != 1 or not glyph.isprintable():
             raise ValueError("Expected one printable glyph")
-        if not (0 <= self.fg_alpha <= 1 and 0 <= self.bg_alpha <= 1):
-            raise ValueError("Alpha must be between zero and one")
-        if any(not 0 <= channel <= 255 for channel in (*self.fg, *self.bg)):
-            raise ValueError("RGB channels must fit in a byte")
+        for opacity in (fg_alpha, bg_alpha):
+            if opacity is not None and not 0 <= opacity <= 1:
+                raise ValueError("Alpha must be between zero and one")
+        foreground, fa = _ink_channels(fg, fg_alpha, 1)
+        background, ba = _ink_channels(bg, bg_alpha, 0)
+        object.__setattr__(self, "glyph", glyph)
+        object.__setattr__(self, "fg", foreground)
+        object.__setattr__(self, "bg", background)
+        object.__setattr__(self, "fg_alpha", fa)
+        object.__setattr__(self, "bg_alpha", ba)
+
+    @property
+    def foreground(self) -> Color:
+        """Read the foreground as a complete RGBA value."""
+        return Color(*self.fg, self.fg_alpha)
+
+    @property
+    def background(self) -> Color:
+        """Read the background as a complete RGBA value."""
+        return Color(*self.bg, self.bg_alpha)
 
 
 @dataclass(frozen=True)
@@ -87,6 +127,12 @@ class Frame:
                 self.glyph_sizes[i] = glyph_size
             elif self.glyph_sizes:
                 self.glyph_sizes.pop(i, None)
+
+    def fill_background(self, color: ColorInput) -> None:
+        """Fill the background and its opacity without touching the glyphs."""
+        value = as_color(color)
+        self.bg[:] = value.rgb
+        self.ba[:] = value.alpha
 
     def copy(self) -> Frame:
         """Clone the planes and sparse glyph metadata for safe editing."""

@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from ..frame import RGB, Frame, Ink, Layer, compose
+from ..colors import ColorInput
+from ..frame import Frame, Ink, Layer, compose
 from .channels import EffectChannels, select_channels
 
 
@@ -10,7 +11,7 @@ from .channels import EffectChannels, select_channels
 class Haze:
     """Apply a translucent tint and optionally attenuate foreground ink."""
 
-    color: RGB = (124, 133, 171)
+    color: ColorInput = (124, 133, 171)
     opacity: float = 0.15
     channels: EffectChannels = "both"
 
@@ -21,7 +22,6 @@ class Haze:
     def __call__(self, frame: Frame) -> Frame:
         """Compose a tint veil and keep the requested effect planes."""
         veil = Frame(frame.cols, frame.rows)
-        veil.bg[:] = self.color
-        veil.ba[:] = self.opacity
+        veil.fill_background(Ink(bg=self.color, bg_alpha=self.opacity).background)
         result = compose(frame.cols, frame.rows, (Layer(frame), Layer(veil)))
         return select_channels(frame, result, self.channels)

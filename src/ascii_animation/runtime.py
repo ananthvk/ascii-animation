@@ -10,6 +10,7 @@ from numpy.typing import ArrayLike
 
 from .frame import DEFAULT_RAMP, Frame, Ink, Layer, compose
 from .layout import Layout
+from .randomness import RandomSource
 from .tone import DEFAULT_INK, paint_intensity
 
 TICKS_PER_SECOND = 60
@@ -26,6 +27,11 @@ class Context:
     dither: bool = False
     aa_samples: int = 4
     tick_rate: int = TICKS_PER_SECOND
+
+    @property
+    def random(self) -> RandomSource:
+        """Derive repeatable streams without keeping a mutable generator."""
+        return RandomSource(self.seed)
 
     def layout(self, design_cols: float = 80, design_rows: float = 30) -> Layout:
         """Map an authored design extent to this frame's grid."""

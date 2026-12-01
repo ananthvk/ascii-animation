@@ -8,6 +8,7 @@ from typing import override
 from pydantic import BaseModel, ConfigDict, Field
 
 from ascii_animation import (
+    Color,
     Context,
     GlyphSize,
     GridResized,
@@ -33,7 +34,7 @@ CREAM = (229, 244, 227)
 CYAN = (98, 239, 207)
 VIOLET = (177, 151, 245)
 GRID = (46, 75, 83)
-PANEL = (11, 21, 31)
+PANEL = Color.from_hex("#0b151f")
 EDGE = (58, 107, 113)
 
 
@@ -119,8 +120,7 @@ class SineWave(Scene[Model]):
     def view(self, model: Model, ctx: Context) -> tuple[Layer, ...]:
         """Draw the viewport-scaled scope, traces, and optional marker."""
         background, base, trace = ctx.frame(), ctx.frame(), ctx.frame()
-        background.bg[:] = PANEL
-        background.ba[:] = 1
+        background.fill_background(PANEL)
         if ctx.cols < 12 or ctx.rows < 9:
             label(trace, 0, ctx.rows // 2, "~" * ctx.cols, Ink(fg=CYAN))
             return Layer(background), Layer(base), Layer(trace)

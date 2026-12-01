@@ -2,12 +2,12 @@
 
 from dataclasses import dataclass, replace
 from math import sin
-from random import Random
 from typing import override
 
 import numpy as np
 
 from ascii_animation import (
+    Color,
     Context,
     GlyphCycle,
     GlyphSize,
@@ -19,23 +19,25 @@ from ascii_animation import (
     Message,
     Pointer,
     PointerButton,
+    RandomSource,
     Scene,
     TextStyle,
     Tick,
     Transition,
+    colors,
     styled_text,
 )
 from ascii_animation.effects import Glitter, Glow
 from ascii_animation.graphics import ellipse, line, polygon
 from ascii_animation.particles import Particle, draw_particles
 
-NIGHT = (10, 13, 22)
-FLOOR = (34, 35, 52)
-COPPER = (220, 125, 78)
-GOLD = (255, 213, 125)
-EMBER = (250, 148, 80)
-COOL = (124, 133, 171)
-PALE = (232, 226, 205)
+NIGHT = Color.from_hex("#0a0d16")
+FLOOR = Color.from_hex("#222334")
+COPPER = colors.COPPER.lighten(0.12)
+GOLD = colors.GOLD.lighten(0.24)
+EMBER = colors.ORANGE.mix(colors.CORAL, 0.55)
+COOL = Color.from_hex("#7c85ab")
+PALE = colors.IVORY.mix(colors.WHEAT, 0.3)
 EMISSION_SECONDS = 0.15
 SPARKS_PER_BURST = 12
 LIFT = (0.0, -2.0)
@@ -51,7 +53,8 @@ class Model:
     """Hold the particle state, viewport grid, and input state for Embers."""
 
     grid: tuple[int, int]
-    seed: int
+    random: RandomSource
+    burst_index: int = 0
     time: float = 0
     sparks: tuple[Particle, ...] = ()
     hover: tuple[float, float] | None = None
@@ -61,7 +64,7 @@ class Model:
 
 def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
     """Create a seed-stable group of sparks at a design position."""
-    rng = Random(model.seed)
+    rng = model.random.stream("burst", model.burst_index)
     sparks = tuple(
         Particle(
             origin,
@@ -73,7 +76,9 @@ def burst(model: Model, origin: tuple[float, float], count: int) -> Model:
         )
         for _ in range(count)
     )
-    return replace(model, seed=rng.getrandbits(64), sparks=model.sparks + sparks)
+    return replace(
+        model, burst_index=model.burst_index + 1, sparks=model.sparks + sparks
+    )
 
 
 class Embers(Scene[Model]):
@@ -93,7 +98,9 @@ class Embers(Scene[Model]):
     @override
     def init(self, ctx: Context) -> Model:
         """Initialize the seed and grid used to interpret pointer events."""
-        return Model((ctx.cols, ctx.rows), ctx.seed, dither=ctx.dither)
+        return Model(
+            (ctx.cols, ctx.rows), ctx.random.branch("embers"), dither=ctx.dither
+        )
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
@@ -132,8 +139,7 @@ class Embers(Scene[Model]):
     def view(self, model: Model, ctx: Context) -> tuple[Layer, ...]:
         """Draw the lantern in design coordinates and composite its foreground glow."""
         night, lamp, light = ctx.frame(), ctx.frame(), ctx.frame()
-        night.bg[:] = NIGHT
-        night.ba[:] = 1
+        night.fill_background(NIGHT)
         layout = ctx.layout()
         x, y = LANTERN_ORIGIN
         x_cell, _ = layout.point(x, y)
@@ -156,7 +162,7 @@ class Embers(Scene[Model]):
         size = GlyphSize(*layout.text_size())
         if size != GlyphSize():
             # Use the same apparent ink weight while sampling more outline cells.
-            wire = (lamp.fg == COPPER).all(axis=1) & (lamp.fa > 0)
+            wire = (lamp.fg == COPPER.rgb).all(axis=1) & (lamp.fa > 0)
             lamp.glyph_sizes.update(
                 (int(index), size) for index in np.flatnonzero(wire)
             )

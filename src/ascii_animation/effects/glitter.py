@@ -2,9 +2,8 @@
 
 from dataclasses import dataclass
 
-import numpy as np
-
 from ..frame import Frame, Ink
+from ..randomness import RandomSource
 from .channels import EffectChannels
 
 
@@ -28,7 +27,7 @@ class Glitter:
         result = frame.copy()
         # Derive a fresh generator from scene time, so re-rendering the same
         # state produces the same glints even when renders were dropped.
-        rng = np.random.default_rng((self.seed % 2**32, self.phase % 2**32))
+        rng = RandomSource(self.seed).numpy("glitter", self.phase)
         active = (frame.glyph != " ") & (frame.fa > 0)
         selected = active & (rng.random(frame.fa.size) < self.density)
         result.glyph[selected] = self.ink.glyph
