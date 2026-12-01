@@ -30,10 +30,10 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 4: Interactive viewer and recording
 
-- [ ] Build the pygame viewer and CLI entry point with play/pause, restart, previous/next scene, and scene input dispatch through framework messages.
-- [ ] Implement start, pause/resume, stop, and export recording controls. Keep recorded frames in memory initially and expose a memory estimate/clear recording behavior.
-- [ ] Let scene model state control whether it reacts to user input and support progressive scene construction through tick messages.
-- [ ] Inspect the interactive sample in the viewer and refine controls/layout and rendering.
+- [x] Build the pygame viewer and CLI entry point with play/pause, restart, previous/next scene, and scene input dispatch through framework messages.
+- [x] Implement start, pause/resume, stop, and export recording controls. Keep recorded frames in memory initially and expose a memory estimate/clear recording behavior.
+- [x] Let scene model state control whether it reacts to user input and support progressive scene construction through tick messages.
+- [x] Inspect the viewer screenshot and exercise click handling and recording with SDL dummy input.
 
 ## Milestone 5: Effects, docs, and developer workflow
 

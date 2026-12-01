@@ -51,6 +51,10 @@ class Frame:
             self.fg[i], self.bg[i] = ink.fg, ink.bg
             self.fa[i], self.ba[i] = ink.fg_alpha, ink.bg_alpha
 
+    @property
+    def nbytes(self) -> int:
+        return sum(a.nbytes for a in (self.glyph, self.fg, self.bg, self.fa, self.ba))
+
     def text(self) -> str:
         return "\n".join(
             "".join(row) for row in self.glyph.reshape(self.rows, self.cols)

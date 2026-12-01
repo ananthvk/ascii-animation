@@ -150,5 +150,47 @@ def export(
         raise typer.BadParameter(str(error)) from error
 
 
+@app.command()
+def view(
+    ctx: typer.Context,
+    scene: Annotated[str | None, typer.Argument(envvar="ASCII_SCENE")] = None,
+    duration: Annotated[
+        float, typer.Option(envvar="ASCII_DURATION", min=0)
+    ] = DEFAULT_DURATION,
+    export_dir: Annotated[Path, typer.Option(envvar="ASCII_EXPORT_DIR")] = Path("."),
+    export_width: Annotated[
+        int | None, typer.Option(envvar="ASCII_EXPORT_WIDTH")
+    ] = None,
+    export_height: Annotated[
+        int | None, typer.Option(envvar="ASCII_EXPORT_HEIGHT")
+    ] = None,
+    ffmpeg: Annotated[str, typer.Option(envvar="ASCII_FFMPEG")] = "ffmpeg",
+) -> None:
+    """Play, interact with, and record a scene in pygame."""
+    from .viewer import Playback, Viewer
+
+    settings = cast(Settings, ctx.obj)
+    scenes = discover(settings.directory)
+    if scene is None:
+        scene = next(iter(scenes), None)
+    if scene not in scenes:
+        raise typer.BadParameter(
+            f"Unknown scene {scene!r}. Available: {', '.join(scenes) or '(none)'}"
+        )
+    if not math.isfinite(duration) or duration <= 0:
+        raise typer.BadParameter("Duration must be finite and positive")
+    width = settings.width if export_width is None else export_width
+    height = settings.height if export_height is None else export_height
+    try:
+        Viewer(
+            settings,
+            scenes,
+            scene,
+            Playback(duration, export_dir, width, height, ffmpeg),
+        ).run()
+    except (OSError, ValueError) as error:
+        raise typer.BadParameter(str(error)) from error
+
+
 if __name__ == "__main__":
     app()
