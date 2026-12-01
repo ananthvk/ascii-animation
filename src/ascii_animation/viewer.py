@@ -18,7 +18,7 @@ from .playback import Player
 from .pointer import PointerInput, Position
 from .raster import raster_sample
 from .recording import CaptureState, ReplayRecording
-from .runtime import Key, Message, Runtime, Scene
+from .runtime import DisplayMode, Key, Message, Runtime, Scene
 from .settings import DEFAULT_AA_SAMPLES, Settings
 from .video import encode, timed_frames
 
@@ -58,6 +58,7 @@ type Action = Literal[
     "shorter_fade",
     "longer_fade",
     "aa",
+    "display_mode",
     "hide",
     "fullscreen",
     "slower",
@@ -76,6 +77,7 @@ SHORTCUTS: dict[int, Action] = {
     pygame.K_LEFTBRACKET: "coarser",
     pygame.K_RIGHTBRACKET: "finer",
     pygame.K_l: "loop",
+    pygame.K_f: "display_mode",
     pygame.K_COMMA: "shorter_fade",
     pygame.K_PERIOD: "longer_fade",
     pygame.K_MINUS: "slower",
@@ -83,6 +85,12 @@ SHORTCUTS: dict[int, Action] = {
     pygame.K_PLUS: "faster",
     pygame.K_EQUALS: "faster",
     pygame.K_KP_PLUS: "faster",
+}
+
+DISPLAY_LABELS = {
+    DisplayMode.CELLS: "Cells",
+    DisplayMode.GLYPHS: "Glyphs",
+    DisplayMode.OUTLINE: "Outline",
 }
 
 
@@ -206,11 +214,15 @@ class Viewer:
             scene, preferences = self.resolve_scene(name)
         if preferences.non_interactive:
             raise ValueError(f"Viewer disabled for scene {name!r}")
+        mode = preferences.display_mode
+        if mode is DisplayMode.OUTLINE and not scene.supports_outline:
+            mode = DisplayMode.GLYPHS
         ctx = replace(
             preferences.context(),
             cols=self.cols,
             rows=self.rows,
             aa_samples=self.aa_samples,
+            display_mode=mode,
         )
         return Runtime(scene, ctx, apply_scene_ramp=False)
 
@@ -342,6 +354,7 @@ class Viewer:
             x += width + UNIT
         x = 2 * UNIT
         window_actions: tuple[tuple[Action, str], ...] = (
+            ("display_mode", f"Mode {DISPLAY_LABELS[self.runtime.display_mode]}"),
             ("slower", "- Speed"),
             ("faster", "+ Speed"),
             ("shorter_fade", "- Fade"),
@@ -375,6 +388,7 @@ class Viewer:
             count = self.recording.frame_count
         else:
             runtime = self._load(self.name)
+            runtime.set_display_mode(self.runtime.display_mode)
             runtime.set_viewport(*self.export_raster.size)
             frames = timed_frames(
                 runtime,
@@ -466,6 +480,8 @@ class Viewer:
                         else self.settings.aa_samples or DEFAULT_AA_SAMPLES
                     )
                     self.runtime.set_aa_samples(self.aa_samples)
+                case "display_mode":
+                    self.runtime.cycle_display_mode()
                 case "help":
                     self._cancel_input()
                     self.show_help = not self.show_help
@@ -493,6 +509,7 @@ class Viewer:
                 "shorter_fade",
                 "longer_fade",
                 "aa",
+                "display_mode",
                 "slower",
                 "faster",
             ):
@@ -612,6 +629,7 @@ class Viewer:
             "L: repeat preview   Clip loop: crossfade exported clips",
             "Ease: choose the loop curve   , / .: change fade duration",
             "AA: toggle subcell smoothing   F9: export scene",
+            "F: cycle display mode   Cells / Glyphs / Outline (where available)",
             "+ / -: change speed    H: hide or restore the viewer HUD",
             "F11: toggle fullscreen   ? or Esc: close help",
         )

@@ -10,6 +10,7 @@ from .objects import Object2D, Transform2D, draw_object
 from .randomness import RandomKey, RandomSource
 from .runtime import (
     Context,
+    DisplayMode,
     DrawingOptionsChanged,
     GridResized,
     InputEnabled,
@@ -73,6 +74,7 @@ __all__ = [
     "PointerButton",
     "GridResized",
     "Context",
+    "DisplayMode",
     "DrawingOptionsChanged",
     "Frame",
     "Ink",

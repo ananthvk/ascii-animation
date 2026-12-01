@@ -223,3 +223,13 @@ This checklist is the continuation point for implementation. Update it as work l
   foreground-only ink with **F** or the `foreground_only` scene option.
 - [x] Review PNGs, text frames, and contact sheets across three passes,
   including scripted clicks. Verify the natural seam and export both modes.
+
+## Shared display modes
+
+- [x] Add a shared **Mode** button and **F** shortcut with Cells and Glyphs
+  available for every scene. Keep authored palettes, startup preferences,
+  and replayable mode changes.
+- [x] Draw Fireworks contours, verify the three-mode cycle and exact loop,
+  and inspect a 12-second Outline export.
+- [x] Document three-mode scene authoring and link the side-by-side GIF
+  previews to the bundled demo videos in the README.

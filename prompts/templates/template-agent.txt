@@ -32,6 +32,10 @@ Verify the final scene through the normal CLI. Save a final preview and a
 short MP4 in the last numbered folder. Tell me how to run the scene and link
 the final artifacts.
 
-Build two versions: One version where the tile's background color is allowed, and another 
-version where only the characters can have colors (background of each tile is empty).
-And the scene should allow switching between them with `F` key
+Author all three display modes using Context.display_mode. In Cells, use
+colored backgrounds and glyphs. In Glyphs, leave the tile backgrounds
+empty and use a bright, saturated foreground palette that reads on black.
+In Outline, draw recognizable moving contours and silhouettes with empty
+interiors and backgrounds. Set supports_outline = True and use the engine's
+F shortcut and Mode button to cycle all three. Inspect each mode at full
+size and capture it with the engine's headless tools.

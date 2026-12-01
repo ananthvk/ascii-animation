@@ -3,6 +3,15 @@
 A Python 3.14 framework for drawing layered, animated ASCII scenes. Play scenes
 interactively in pygame, inspect the character grid, and export MP4 clips.
 
+## Demo gallery
+
+| Lotus Pond | Moon Valley | Harbor Fireworks |
+| :---: | :---: | :---: |
+| [![Lotus flowers and rain on a pond](examples/previews/lotus_pond.gif)](examples/lotus_pond.mp4) | [![A moonlit waterfall and valley](examples/previews/moon_valley.gif)](examples/moon_valley.mp4) | [![Fireworks over a harbor and suspension bridge](examples/previews/fireworks.gif)](examples/fireworks.mp4) |
+| [Full MP4](examples/lotus_pond.mp4) | [Full MP4](examples/moon_valley.mp4) | [Full MP4](examples/fireworks.mp4) |
+
+## Quick start
+
 ```sh
 uv sync --locked
 uv run ascii-animation list
@@ -43,6 +52,13 @@ between repeats, and measured preview FPS. Use **Fade - / +** or **, / .**
 to change the overlap. `view --loop-fade-step` sets the step (0.1 seconds
 by default). **H** hides or restores the engine HUD. **F11** toggles fullscreen. **+ / −** adjust playback speed by
 0.25× per press by default. The HUD shows the current speed and cell grid.
+
+Press **F** or click **Mode** to cycle colored cells, colored glyphs on empty
+cells, and outline strokes on scenes that provide an outline variant. Use
+`--display-mode cells`, `--display-mode glyphs`, or `--display-mode outline`
+before `view`, `inspect`, `contact-sheet`, or `export` to pick the starting
+mode. While browsing scenes, an outline startup preference uses Glyphs
+where a scene has no authored contour view.
 
 Use **Grid - / Grid +** or **[ / ]** to change the number of ASCII cells.
 For exact grid dimensions, use `--cols` and `--rows`. Use `--width` and
@@ -87,12 +103,12 @@ Watch a quiet monsoon morning from a fixed view across the pond. Lotus plants
 sway and collect rain, and the reflected pavilion and lantern shimmer behind
 the drifting petals. The scene repeats naturally every 24 seconds.
 Press **F** in the viewer to switch between colored cells and foreground-only
-ASCII. Set `foreground_only=true` as a scene option to open, inspect, or export
-the glyph-only version directly.
+ASCII. Use `--display-mode glyphs` to open, inspect, or export the glyph-only
+version directly.
 
 ```sh
 uv run ascii-animation --no-hud view lotus_pond
-uv run ascii-animation --cols 282 --rows 105 --scene-option foreground_only=true \
+uv run ascii-animation --cols 282 --rows 105 --display-mode glyphs \
   view lotus_pond
 NON_INTERACTIVE=1 uv run ascii-animation export lotus_pond --duration 24 \
   --fps 30 --loop --loop-ease cut -o lotus-pond.mp4
@@ -106,13 +122,13 @@ The scene loops naturally every 24 seconds.
 
 Press **F** to switch between colored cell backgrounds and colored glyphs
 on an empty background. The glyph-only palette lifts the greens and blues
-for visibility on black. Use `foreground_only=true` to start in glyph-only
+for visibility on black. Use `--display-mode glyphs` to start in glyph-only
 mode, including for headless inspection and export. PNGs and MP4s show the
 color palette. Plain-text dumps store the characters alone.
 
 ```sh
 uv run ascii-animation --no-hud view moon_valley
-uv run ascii-animation --color --scene-option foreground_only=true view moon_valley
+uv run ascii-animation --display-mode glyphs view moon_valley
 NON_INTERACTIVE=1 uv run ascii-animation export moon_valley --duration 24 \
   --fps 30 --loop --loop-ease cut -o moon-valley.mp4
 ```
@@ -121,15 +137,15 @@ NON_INTERACTIVE=1 uv run ascii-animation export moon_valley --duration 24 \
 
 Watch a 12-second fireworks show over a suspension bridge and a city
 waterfront. Left-click the sky to launch a rocket toward the pointer.
-Each click picks a burst shape and palette from a seeded stream. Press **F**
-to switch between glowing cell backgrounds and bright, colored glyphs on
-empty cells. The show loops during continuous playback, so clicks can carry
-across the 12-second seam.
+Each click picks a burst shape and palette from a seeded stream. **F** and
+the **Mode** button cycle glowing cell backgrounds, bright colored glyphs,
+and outline-only bursts over a traced skyline. The show loops during
+continuous playback, so clicks can carry across the 12-second seam.
 
 ```sh
 uv run ascii-animation --no-hud view fireworks
-uv run ascii-animation --scene-option foreground_only=true view fireworks
-NON_INTERACTIVE=1 uv run ascii-animation export fireworks --duration 12 \
+uv run ascii-animation --display-mode glyphs view fireworks
+NON_INTERACTIVE=1 uv run ascii-animation --display-mode outline export fireworks --duration 12 \
   --fps 30 --loop --loop-ease cut -o harbor-fireworks.mp4
 ```
 
@@ -171,7 +187,7 @@ pointer or keyboard input via `--events`.
 
 | Scope | Environment variables |
 | --- | --- |
-| Shared settings | `ASCII_SCENES`, `ASCII_WIDTH`, `ASCII_HEIGHT`, `ASCII_COLS`, `ASCII_ROWS`, `ASCII_FPS`, `ASCII_PREVIEW_FPS`, `ASCII_TICK_RATE`, `ASCII_AA_SAMPLES`, `ASCII_GRID_STEP`, `ASCII_GLYPH_MIN_PX`, `ASCII_CRF`, `ASCII_PRESET`, `ASCII_SEED`, `ASCII_RAMP`, `ASCII_FONT`, `ASCII_COLOR`, `ASCII_DITHER`, `ASCII_LOG_FORMAT`, `ASCII_SPEED`, `ASCII_SPEED_STEP`, `ASCII_HUD`, `ASCII_FULLSCREEN`, `NON_INTERACTIVE`, `ASCII_SCENE_OPTIONS` |
+| Shared settings | `ASCII_SCENES`, `ASCII_WIDTH`, `ASCII_HEIGHT`, `ASCII_COLS`, `ASCII_ROWS`, `ASCII_FPS`, `ASCII_PREVIEW_FPS`, `ASCII_TICK_RATE`, `ASCII_AA_SAMPLES`, `ASCII_GRID_STEP`, `ASCII_GLYPH_MIN_PX`, `ASCII_CRF`, `ASCII_PRESET`, `ASCII_SEED`, `ASCII_RAMP`, `ASCII_FONT`, `ASCII_COLOR`, `ASCII_DISPLAY_MODE`, `ASCII_DITHER`, `ASCII_LOG_FORMAT`, `ASCII_SPEED`, `ASCII_SPEED_STEP`, `ASCII_HUD`, `ASCII_FULLSCREEN`, `NON_INTERACTIVE`, `ASCII_SCENE_OPTIONS` |
 | Scene selection | `ASCII_SCENE` |
 | Inspect | `ASCII_AT`, `ASCII_FRAME`, `ASCII_PNG`, `ASCII_TEXT`, `ASCII_EVENTS` |
 | Export | `ASCII_DURATION`, `ASCII_OUTPUT`, `ASCII_EVENTS`, `ASCII_FFMPEG`, `ASCII_OVERWRITE`, `ASCII_LOOP`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |

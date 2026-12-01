@@ -23,6 +23,8 @@ STONE = Color.from_hex("#465975")
 ROOF = Color.from_hex("#8a7399")
 RAILING = Color.from_hex("#a283a3")
 CABLE = Color.from_hex("#ceb0ca")
+OUTLINE_SHORE = Color.from_hex("#527d9c")
+OUTLINE_SKYLINE = Color.from_hex("#93aacc")
 GOLD = Color.from_hex("#ffbf72")
 ROSE = Color.from_hex("#f98282")
 ICE = Color.from_hex("#8ddae3")
@@ -220,16 +222,20 @@ def draw_city(canvas: Canvas, random: RandomSource) -> None:
             canvas.mark(x, SHORE - 1, "+", color, bold=True)
 
 
-def draw_bridge(canvas: Canvas) -> None:
+def draw_bridge(canvas: Canvas, *, outline: bool = False) -> None:
     """Draw two towers, suspended cables, and the deck lights."""
     start, west, east, end = 3, 31, 75, 101
     deck, tower = 62, 48
     for x in (west, east):
-        canvas.block((x - 2, deck), (x + 2, SHORE), BUILDING_LIT)
+        if not outline:
+            canvas.block((x - 2, deck), (x + 2, SHORE), BUILDING_LIT)
         for post in (x - 1, x + 1):
-            canvas.stroke((post, tower), (post, SHORE), "|", STONE)
+            canvas.stroke(
+                (post, tower), (post, SHORE), "|", OUTLINE_SKYLINE if outline else STONE
+            )
         canvas.stroke((x - 2, tower + 2), (x + 2, tower + 2), "=", CABLE)
-        canvas.mark(x, tower - 1, "*", ROSE, bold=True)
+        if not outline:
+            canvas.mark(x, tower - 1, "*", ROSE, bold=True)
     cable = [
         (x, 58 - 10 * ((x - (west + east) / 2) / ((east - west) / 2)) ** 2)
         for x in range(west, east + 1)
@@ -250,20 +256,52 @@ def draw_bridge(canvas: Canvas) -> None:
         canvas.stroke((x, y + 1), (x, deck - 1), "|", STONE.with_alpha(0.66))
     canvas.stroke((0, deck), (end, deck), "=", RAILING, tile=BUILDING_LIT)
     canvas.stroke((0, deck + 1), (end, deck + 1), "_", STONE, tile=BUILDING)
-    for x in range(3, end, 4):
-        canvas.mark(x, deck, "+", GOLD if x % 3 else ICE, bold=True)
+    if not outline:
+        for x in range(3, end, 4):
+            canvas.mark(x, deck, "+", GOLD if x % 3 else ICE, bold=True)
 
 
-def build_harbor(layout: Layout, random: RandomSource) -> Frame:
+def draw_city_outline(canvas: Canvas) -> None:
+    """Trace the waterfront silhouette and rooftop masts without facade ink."""
+    west, _, roof = BUILDINGS[0]
+    top: list[Point] = [(west, SHORE), (west, roof)]
+    for left, right, next_roof in BUILDINGS:
+        top.extend(((left, roof), (left, next_roof)))
+        roof = next_roof
+        if roof < 51:
+            mid = (left + right) / 2
+            canvas.stroke((mid, roof - 4), (mid, roof - 1), "|", OUTLINE_SHORE)
+    top.append((DESIGN_COLS - 1, roof))
+    polyline(
+        canvas.frame,
+        [canvas.layout.point(*point) for point in top],
+        Ink("-", OUTLINE_SKYLINE),
+        directional=True,
+    )
+    canvas.stroke((0, SHORE), (DESIGN_COLS - 1, SHORE), "_", OUTLINE_SHORE)
+
+
+def build_harbor(
+    layout: Layout, random: RandomSource, *, outline: bool = False
+) -> Frame:
     """Prepare one read-only harbor plate for this grid."""
     canvas = Canvas(Frame(layout.cols, layout.rows), layout)
-    draw_sky(canvas, random)
-    backdrop = canvas.frame.bg.copy()
-    draw_city(canvas, random)
-    draw_bridge(canvas)
-    outlines = canvas.frame.ba == 0
-    canvas.frame.bg[outlines] = backdrop[outlines]
-    canvas.frame.ba.fill(1)
+    if outline:
+        draw_bridge(canvas, outline=True)
+        draw_city_outline(canvas)
+        canvas.frame.glyph_sizes.update(
+            (int(cell), BOLD) for cell in np.flatnonzero(canvas.frame.fa > 0.78)
+        )
+        canvas.frame.bg.fill(0)
+        canvas.frame.ba.fill(0)
+    else:
+        draw_sky(canvas, random)
+        backdrop = canvas.frame.bg.copy()
+        draw_city(canvas, random)
+        draw_bridge(canvas)
+        outlines = canvas.frame.ba == 0
+        canvas.frame.bg[outlines] = backdrop[outlines]
+        canvas.frame.ba.fill(1)
     for plane in (
         canvas.frame.glyph,
         canvas.frame.fg,

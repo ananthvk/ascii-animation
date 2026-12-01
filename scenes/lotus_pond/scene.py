@@ -11,10 +11,10 @@ from pydantic import BaseModel, ConfigDict
 
 from ascii_animation import (
     Context,
+    DisplayMode,
     Frame,
     GlyphSize,
     ImageOptions,
-    Key,
     Layer,
     Message,
     Scene,
@@ -126,7 +126,6 @@ class Model:
     shore: Texture
     glyph_shore: Texture
     weather: Weather
-    foreground_only: bool
     cycle: float = 0
 
 
@@ -154,6 +153,11 @@ class LotusPond(Scene[Model]):
         }
 
     @override
+    def default_display_mode(self) -> DisplayMode:
+        """Keep the original foreground-only startup option."""
+        return DisplayMode.GLYPHS if self.options.foreground_only else DisplayMode.CELLS
+
+    @override
     def init(self, ctx: Context) -> Model:
         """Asciify the illustrated shoreline and seed the raindrops once."""
         shore = load_texture(
@@ -162,15 +166,11 @@ class LotusPond(Scene[Model]):
         glyph_shore = load_texture(
             self.asset_path("shore.webp"), GLYPH_SHORE_OPTIONS, mapper=glyph_shore_tone
         )
-        return Model(
-            shore, glyph_shore, make_weather(ctx.random), self.options.foreground_only
-        )
+        return Model(shore, glyph_shore, make_weather(ctx.random))
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
-        """Advance the weather clock and allow a live style toggle."""
-        if isinstance(msg, Key) and msg.name == "f" and msg.kind == "down":
-            return Transition(replace(model, foreground_only=not model.foreground_only))
+        """Advance the weather clock."""
         if isinstance(msg, Tick):
             cycle = (
                 msg.number % (msg.rate * PERIOD_SECONDS) / (msg.rate * PERIOD_SECONDS)
@@ -184,7 +184,8 @@ class LotusPond(Scene[Model]):
         layout = ctx.layout(DESIGN_WIDTH, DESIGN_HEIGHT)
         phase = model.cycle * tau
         shore, reflection, rain, water, plants = (ctx.frame() for _ in range(5))
-        texture = model.glyph_shore if model.foreground_only else model.shore
+        foreground_only = ctx.display_mode is DisplayMode.GLYPHS
+        texture = model.glyph_shore if foreground_only else model.shore
         texture.stamp(shore, 0, 0, cols=ctx.cols, rows=ctx.rows)
         shade_shore(shore, layout, phase)
 
@@ -205,7 +206,7 @@ class LotusPond(Scene[Model]):
             else:
                 draw_lotus(plants, layout, plant, phase)
         frames = (shore, reflection, rain, water, plants)
-        if model.foreground_only:
+        if foreground_only:
             for frame in frames:
                 use_foreground_ink(frame)
             plants.glyph_sizes.update(
@@ -217,10 +218,8 @@ class LotusPond(Scene[Model]):
     @override
     def help(self, model: Model) -> tuple[str, ...]:
         """Describe the ambient scene and its built-in loop."""
-        mode = "Foreground only" if model.foreground_only else "Colored cells"
         return (
             "Lotus Pond · A monsoon morning",
-            f"F toggles foreground-only rendering. Current mode is {mode}.",
             "Rain, mist, and flowers repeat naturally every 24 seconds.",
         )
 

@@ -26,6 +26,7 @@ package and use the headless commands in the author guide to verify it.
 - Make layers ordered and compositing rules explicit. Effects are optional components, not hidden behavior in the renderer.
 - Put reusable 2D rasterization primitives (lines, paths/curves, and shapes) in the graphics layer. Scene scripts provide their own math, geometry, timing, and behavior; do not add scene-specific formulas to core graphics code.
 - Route pygame events through typed scene messages. Keep button gestures, key down/up, grid and viewport resizing, and scene help backend independent. Live scenes keep their model and clock across resizing. Continuous playback is the default. Repeat preview and clip looping are independent controls.
+- Author three presentation modes for new scenes. Use `Context.display_mode` to select colored cells, vivid foreground glyphs on empty cells, or contour strokes with empty interiors and backgrounds. Set `Scene.supports_outline = True` when the scene draws its outline variant. The engine owns the **F** shortcut and the **Mode** toolbar button.
 - Share the Pillow image converter between the CLI and the texture API. Decode and convert assets during scene configuration or initialization. Keep textures immutable across model checkpoints, and use `stamp` when drawing them. Resolve packaged assets through `Scene.asset_path()` during setup. Keep CLI-supplied external paths explicit.
 - Write math fields and individual glyph changes to the logical cell buffers. Use opt-in dithering when mapping brightness to characters; explicit glyphs retain their identity.
 - Keep simulation ticks, viewer presentation, and output frame rate independent. Replay recordings from model checkpoints so presentation delays do not get baked into MP4s. Treat scene model values, shared arrays, and scene instances as immutable across updates. Use `Context.random` to derive seeded streams. Keep event counts and seeds in immutable model state.
@@ -49,7 +50,7 @@ package and use the headless commands in the author guide to verify it.
 2. Implement the scene factory/protocol and Elm Architecture model, messages, update, view, and optional commands.
 3. Keep scene-specific math and object behavior in the scene or reusable scene components; do not add scene-specific branches to the core renderer.
 4. Add focused tests when the scene demonstrates reusable engine behavior or deterministic transitions.
-5. Verify the scene through the viewer and the text/image frame inspection tools once available.
+5. Verify all three modes through the viewer and the text/image frame inspection tools. Check that glyph-only colors stay bright and saturated on black, and that outlines still convey the scene's shapes and motion.
 
 ### Add an effect
 

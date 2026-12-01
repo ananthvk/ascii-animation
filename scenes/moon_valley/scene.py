@@ -10,10 +10,10 @@ from pydantic import BaseModel, ConfigDict
 
 from ascii_animation import (
     Context,
+    DisplayMode,
     Frame,
     GlyphSize,
     GridResized,
-    Key,
     Layer,
     Layout,
     Message,
@@ -53,7 +53,6 @@ class Model:
     landscape: Frame
     weather: Weather
     random: RandomSource
-    foreground_only: bool
     phase: float = 0
 
 
@@ -85,7 +84,6 @@ class MoonValley(Scene[Model]):
     """Look across a moonlit clearing beside a waterfall."""
 
     options = ValleyOptions()
-    capture_keys = frozenset({"f"})
 
     @override
     def settings_defaults(self) -> Mapping[str, object]:
@@ -106,27 +104,27 @@ class MoonValley(Scene[Model]):
         self.options = ValleyOptions.model_validate(options)
 
     @override
+    def default_display_mode(self) -> DisplayMode:
+        """Keep the original foreground-only startup option."""
+        return DisplayMode.GLYPHS if self.options.foreground_only else DisplayMode.CELLS
+
+    @override
     def init(self, ctx: Context) -> Model:
         """Prepare seeded scenery and wind at the opening phase."""
         return Model(
             build_landscape(ctx.layout(DESIGN_COLS, DESIGN_ROWS), ctx.random),
             weather_from(ctx.random),
             ctx.random,
-            self.options.foreground_only,
         )
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
-        """Advance the loop, switch styles, or rebuild for a new grid."""
+        """Advance the loop or rebuild the landscape for a new grid."""
         match msg:
             case Tick(number=number, rate=rate):
                 period = rate * SECONDS
                 return Transition(
                     replace(model, phase=tau * (number % period) / period)
-                )
-            case Key(name="f", kind="down"):
-                return Transition(
-                    replace(model, foreground_only=not model.foreground_only)
                 )
             case GridResized(cols=cols, rows=rows):
                 layout = Layout(cols, rows, DESIGN_COLS, DESIGN_ROWS)
@@ -141,18 +139,14 @@ class MoonValley(Scene[Model]):
         frame = model.landscape.copy()
         layout = ctx.layout(DESIGN_COLS, DESIGN_ROWS)
         draw_motion(Canvas(frame, layout, model.random), model.phase, model.weather)
-        if model.foreground_only:
+        if ctx.display_mode is DisplayMode.GLYPHS:
             use_glyph_colors(frame)
         return (Layer(frame),)
 
     @override
     def help(self, model: Model) -> tuple[str, ...]:
-        """Report the current style and the natural loop period."""
-        style = "glyph colors only" if model.foreground_only else "colored cells"
-        return (
-            f"F switches rendering style. Current style is {style}.",
-            f"The valley repeats every {SECONDS} seconds.",
-        )
+        """Report the natural loop period."""
+        return (f"The valley repeats every {SECONDS} seconds.",)
 
 
 def create_scene() -> MoonValley:

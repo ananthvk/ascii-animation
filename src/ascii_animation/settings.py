@@ -15,7 +15,7 @@ from pydantic import (
 from .frame import DEFAULT_RAMP
 from .looping import DEFAULT_FADE_SECONDS
 from .raster import DEFAULT_GLYPH_MIN_PX, Rasterizer
-from .runtime import TICKS_PER_SECOND, Context, Scene
+from .runtime import TICKS_PER_SECOND, Context, DisplayMode, Scene
 from .video import DEFAULT_CRF, DEFAULT_PRESET
 
 DEFAULT_WIDTH = 960
@@ -62,6 +62,7 @@ class Settings(BaseModel):
     ramp: str = DEFAULT_RAMP
     font: str = "monospace"
     color: bool = True
+    display_mode: DisplayMode | None = None
     dither: bool = False
     log_format: Literal["json", "text"] = "json"
 
@@ -116,6 +117,7 @@ class Settings(BaseModel):
             self.dither,
             self.aa_samples,
             self.tick_rate,
+            self.display_mode,
         )
 
     def rasterizer(

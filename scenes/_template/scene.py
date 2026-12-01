@@ -3,16 +3,29 @@
 from math import sin
 from typing import override
 
-from ascii_animation import Context, Ink, Layer, Message, Scene, Tick, Transition
+from ascii_animation import (
+    Context,
+    DisplayMode,
+    Ink,
+    Layer,
+    Message,
+    Scene,
+    Tick,
+    Transition,
+)
 from ascii_animation.colors import CYAN, NAVY
+from ascii_animation.graphics import ellipse
 
 CENTER = (40, 15)
 TRAVEL = 20
 BACKGROUND = NAVY.darken(0.18)
+RADII = (6, 4)
 
 
 class Starter(Scene[float]):
-    """Place one moving glyph at a design-space position."""
+    """Draw the same moving shape in three presentation modes."""
+
+    supports_outline = True
 
     @override
     def init(self, ctx: Context) -> float:
@@ -28,10 +41,17 @@ class Starter(Scene[float]):
     def view(self, model: float, ctx: Context) -> tuple[Layer, ...]:
         """Draw the current pose using the same framing at any grid size."""
         frame = ctx.frame()
-        frame.fill_background(BACKGROUND)
+        layout = ctx.layout()
         x, y = CENTER
-        point = ctx.layout().cell(x + TRAVEL * sin(model), y)
-        frame.put(*point, Ink("@", CYAN, BACKGROUND))
+        center = layout.point(x + TRAVEL * sin(model), y)
+        radii = layout.point(*RADII)
+        if ctx.display_mode is DisplayMode.CELLS:
+            frame.fill_background(BACKGROUND)
+            ellipse(frame, center, radii, Ink("@", CYAN, CYAN.darken(0.36)), fill=True)
+        elif ctx.display_mode is DisplayMode.GLYPHS:
+            ellipse(frame, center, radii, Ink("@", CYAN), fill=True)
+        else:
+            ellipse(frame, center, radii, Ink("+", CYAN))
         return (Layer(frame),)
 
 

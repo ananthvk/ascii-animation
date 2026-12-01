@@ -9,9 +9,9 @@ from pydantic import BaseModel, ConfigDict
 
 from ascii_animation import (
     Context,
+    DisplayMode,
     Frame,
     GridResized,
-    Key,
     Layer,
     Layout,
     Message,
@@ -43,6 +43,7 @@ from .harbor import (
     draw_water,
     ripples_from,
 )
+from .outline import draw_outlines
 
 MAX_CLICK_SHELLS = 16
 HALO = Glow(strength=0.11)
@@ -61,10 +62,10 @@ class Model:
 
     layout: Layout
     harbor: Frame
+    harbor_outline: Frame
     random: RandomSource
     show: tuple[Shell, ...]
     ripples: tuple[Ripple, ...]
-    foreground_only: bool
     time: float = 0
     phase: float = 0
     launched: tuple[Shell, ...] = ()
@@ -84,7 +85,7 @@ class Fireworks(Scene[Model]):
     """Watch and launch colored rockets over a nighttime waterfront."""
 
     options = FireworksOptions()
-    capture_keys = frozenset({"f"})
+    supports_outline = True
 
     @override
     def settings_defaults(self) -> Mapping[str, object]:
@@ -105,6 +106,11 @@ class Fireworks(Scene[Model]):
         self.options = FireworksOptions.model_validate(options)
 
     @override
+    def default_display_mode(self) -> DisplayMode:
+        """Keep the original foreground-only startup option."""
+        return DisplayMode.GLYPHS if self.options.foreground_only else DisplayMode.CELLS
+
+    @override
     def init(self, ctx: Context) -> Model:
         """Prepare the fixed harbor and independently seeded show."""
         layout = ctx.layout(DESIGN_COLS, DESIGN_ROWS)
@@ -112,10 +118,10 @@ class Fireworks(Scene[Model]):
         return Model(
             layout,
             build_harbor(layout, random),
+            build_harbor(layout, random, outline=True),
             random,
             show_from(random),
             ripples_from(random),
-            self.options.foreground_only,
         )
 
     @override
@@ -137,10 +143,6 @@ class Fireworks(Scene[Model]):
                         launched=live,
                     )
                 )
-            case Key(name="f", kind="down"):
-                return Transition(
-                    replace(model, foreground_only=not model.foreground_only)
-                )
             case GridResized(cols=cols, rows=rows):
                 layout = Layout(cols, rows, DESIGN_COLS, DESIGN_ROWS)
                 return Transition(
@@ -148,6 +150,7 @@ class Fireworks(Scene[Model]):
                         model,
                         layout=layout,
                         harbor=build_harbor(layout, model.random),
+                        harbor_outline=build_harbor(layout, model.random, outline=True),
                     )
                 )
             case Pointer(
@@ -173,9 +176,15 @@ class Fireworks(Scene[Model]):
     def view(self, model: Model, ctx: Context) -> tuple[Layer, ...]:
         """Light the harbor and draw comets and sparks above the skyline."""
         active = active_show(model.show, model.launched, model.phase, model.time)
+        if ctx.display_mode is DisplayMode.OUTLINE:
+            outlines = ctx.frame()
+            draw_outlines(outlines, model.layout, active)
+            return Layer(model.harbor_outline), Layer(outlines)
+
+        foreground_only = ctx.display_mode is DisplayMode.GLYPHS
         flares = tuple(flare_from(shell, age) for shell, age in active)
         harbor = model.harbor.copy()
-        if model.foreground_only:
+        if foreground_only:
             brighten_glyphs(harbor)
         else:
             light_sky(harbor, model.layout, flares)
@@ -184,22 +193,20 @@ class Fireworks(Scene[Model]):
             model.ripples,
             model.phase,
             tuple((x, color, power) for x, _, color, power in flares),
-            model.foreground_only,
+            foreground_only,
         )
         sparks = SparkCanvas(ctx.frame(), model.layout)
         for shell, age in active:
             sparks.draw_shell(shell, age)
         return Layer(harbor), Layer(
-            sparks.frame, effects=() if model.foreground_only else (HALO,)
+            sparks.frame, effects=() if foreground_only else (HALO,)
         )
 
     @override
     def help(self, model: Model) -> tuple[str, ...]:
         """Describe the live controls and the automatic show."""
-        style = "colored glyphs" if model.foreground_only else "colored cells"
         return (
             "Left click sends a firework toward the pointer.",
-            f"F switches display style. Current style is {style}.",
             f"The harbor show repeats every {PERIOD} seconds.",
         )
 

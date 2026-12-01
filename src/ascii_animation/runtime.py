@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, replace
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from pathlib import Path
 from typing import Literal
 
@@ -17,6 +17,14 @@ from .tone import DEFAULT_INK, paint_intensity
 TICKS_PER_SECOND = 60
 
 
+class DisplayMode(StrEnum):
+    """Select colored cells, colored glyphs, or authored outline strokes."""
+
+    CELLS = "cells"
+    GLYPHS = "glyphs"
+    OUTLINE = "outline"
+
+
 @dataclass(frozen=True)
 class Context:
     """Carry the logical grid, drawing options, seed, and simulation rate."""
@@ -28,6 +36,7 @@ class Context:
     dither: bool = False
     aa_samples: int = 4
     tick_rate: int = TICKS_PER_SECOND
+    display_mode: DisplayMode | None = None
 
     @property
     def random(self) -> RandomSource:
@@ -169,6 +178,7 @@ class Scene[M](ABC):
 
     ramp: str | None = None
     capture_keys: frozenset[str] = frozenset()
+    supports_outline: bool = False
 
     _scene_directory: Path | None = None
 
@@ -208,6 +218,10 @@ class Scene[M](ABC):
     def settings_defaults(self) -> Mapping[str, object]:
         """Supply engine setting defaults for this scene by field name."""
         return {}
+
+    def default_display_mode(self) -> DisplayMode:
+        """Choose the scene's starting mode when no setting overrides it."""
+        return DisplayMode.CELLS
 
     def easing_functions(self) -> Mapping[str, Callable[[float], float]]:
         """Expose named pure easing curves for preview and clip seams."""
@@ -250,6 +264,7 @@ class Runtime[M]:
             if apply_scene_ramp and scene.ramp is not None
             else ctx
         )
+        self.set_display_mode(ctx.display_mode or scene.default_display_mode())
         self.viewport: tuple[int, int] | None = None
         self.reset()
 
@@ -268,6 +283,14 @@ class Runtime[M]:
 
     def send(self, msg: Message) -> None:
         """Apply a message and handle any returned commands."""
+        if (
+            isinstance(msg, Key)
+            and msg.name == "f"
+            and "f" not in self.scene.capture_keys
+        ):
+            if msg.kind == "down":
+                self.cycle_display_mode()
+            return
         if isinstance(msg, Pointer | Key) and not self.input_enabled:
             return
         result = self.scene.update(self.model, msg)
@@ -301,6 +324,26 @@ class Runtime[M]:
             self.ctx = replace(self.ctx, aa_samples=samples)
             self.send(DrawingOptionsChanged(samples))
 
+    @property
+    def display_mode(self) -> DisplayMode:
+        """Report the resolved presentation used for the next frame."""
+        return self.ctx.display_mode or DisplayMode.CELLS
+
+    def set_display_mode(self, mode: DisplayMode) -> None:
+        """Change presentation independently of the scene model and clock."""
+        if mode is DisplayMode.OUTLINE and not self.scene.supports_outline:
+            raise ValueError("This scene does not provide outline mode")
+        self.ctx = replace(self.ctx, display_mode=mode)
+
+    def cycle_display_mode(self) -> None:
+        """Cycle from cells to glyphs, then through outlines if authored."""
+        modes = (
+            tuple(DisplayMode)
+            if self.scene.supports_outline
+            else (DisplayMode.CELLS, DisplayMode.GLYPHS)
+        )
+        self.set_display_mode(modes[(modes.index(self.display_mode) + 1) % len(modes)])
+
     def advance(self, seconds: float) -> None:
         """Dispatch fixed ticks through the requested simulation time."""
         if not math.isfinite(seconds) or seconds < 0:
@@ -314,6 +357,10 @@ class Runtime[M]:
 
     def frame(self) -> Frame:
         """Compose the layers returned by the scene view."""
-        return compose(
+        frame = compose(
             self.ctx.cols, self.ctx.rows, self.scene.view(self.model, self.ctx)
         )
+        if self.display_mode is not DisplayMode.CELLS:
+            frame.bg.fill(0)
+            frame.ba.fill(0)
+        return frame

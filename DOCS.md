@@ -152,6 +152,7 @@ remain separate features to add when a scene needs them.
 | `--fps` | `ASCII_FPS` | 30 output frames per second for both fresh exports and recordings. |
 | `--grid-step` | `ASCII_GRID_STEP` | Factor of 1.15 per density step. Start with explicit rows and columns to choose an exact grid. |
 | `--glyph-min-px` | `ASCII_GLYPH_MIN_PX` | Use a colored fill when either physical cell dimension is below three pixels. Zero always attempts glyph rendering. |
+| `--display-mode cells\|glyphs\|outline`, **F** | `ASCII_DISPLAY_MODE` | Select a starting presentation mode or cycle with **F** or the **Mode** viewer button. Outline support is declared by each scene. |
 | `--crf` | `ASCII_CRF` | x264 CRF 18. Lower is higher quality and usually larger. |
 | `--preset` | `ASCII_PRESET` | x264 `medium`. Slower presets trade encode time for compression. |
 | `--loop` / `--no-loop` | `ASCII_LOOP` | Off. In `view`, initialize **Repeat** and **Clip loop**. In `export`, set the clip seam. |
@@ -200,6 +201,7 @@ custom effects reproducible when their view runs at a different rate.
 | Type | Role and important fields |
 | --- | --- |
 | `Scene[M]`, `Context` | Authoring interface and read-only view settings. Context includes grid dimensions, seed, glyph ramp, dithering, AA samples and tick rate. `frame`, `paint`, and `shade` allocate cells or map brightness. |
+| `DisplayMode` | Presentation choice available through `Context.display_mode`. The values are `CELLS`, `GLYPHS`, and `OUTLINE`. |
 | `SceneEvent`, `Message`, `Loaded`, `Tick` | Base and alias for extensible messages, setup notification, and fixed-step timing. A tick carries `number` and `rate`. |
 | `PointerKind`, `PointerButton`, `Pointer`, `Key` | Input kinds, button identifiers, and typed input payloads. See the event table for gesture semantics. |
 | `GridResized`, `ViewportResized`, `DrawingOptionsChanged` | Changes to logical size, art viewport pixels, and smoothing. |
@@ -282,6 +284,40 @@ The legacy `Scene.ramp` acts as a scene default. Select a scene by name on the
 CLI to use its startup defaults. Switching scenes inside the viewer retains
 live window, grid, smoothing, and recording controls. The incoming scene
 gets its own model and resolved drawing context.
+
+## Display modes
+
+Use the same model, animation clock, and placement in all three modes.
+
+| Mode | Draw |
+| --- | --- |
+| `DisplayMode.CELLS` | Use foreground and background planes together for color, shading, and optional glow. |
+| `DisplayMode.GLYPHS` | Use vivid, legible colored glyphs against empty cells. Adjust the foreground palette, glyph weight, or density for contrast on black. Keep significant hues distinct. |
+| `DisplayMode.OUTLINE` | Trace edges and silhouettes with sparse line glyphs and leave interiors and backgrounds empty. Use moving outlines for the scene's important actions and subjects. |
+
+Branch on `ctx.display_mode` in `Scene.view`. Set `supports_outline = True`
+on a scene that draws its own contours. The engine removes final cell fills
+after composition in glyph and outline modes. Scenes that use the same view
+in both Cells and Glyphs retain the composed glyphs and their original
+foreground colors. The [scene template](scenes/_template/scene.py) implements
+all three variants with a moving ellipse.
+
+Use `Runtime.set_display_mode(DisplayMode.GLYPHS)` to select a mode
+programmatically. The default comes from `Scene.default_display_mode()` when
+the context or resolved settings supply no mode. **F**, scripted `Key("f")`,
+and the toolbar's **Mode** button cycle from Cells to Glyphs to Outline
+where available. New scenes should leave **F** with the engine. A scene that
+already captures **F** can still use the toolbar button. Mode changes
+keep the playhead and are included in recordings. **Export scene** starts
+a fresh clip in the current mode.
+
+```sh
+uv run ascii-animation --display-mode glyphs view fireworks
+NON_INTERACTIVE=1 uv run ascii-animation --display-mode outline inspect fireworks \
+  --at 5.55 --png harbor-outline.png
+```
+
+## Scene options and easing
 
 Override `configure(options)` to accept scene-specific values. The mapping
 contains strings from repeated `--scene-option key=value` flags or the

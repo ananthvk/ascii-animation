@@ -19,9 +19,14 @@ conventions live in [AGENTS.md](AGENTS.md).
 4. Give a scene useful startup defaults with `settings_defaults()`.
    Validate its own `--scene-option key=value` values in `configure`.
    Supply `help(model)` to document interactive controls.
-5. Inspect representative timestamps as PNG and text before calling the
-   scene done. Use a contact sheet to compare timing and framing. Use enough
-   cells for fine shapes and enough pixels to keep glyphs readable.
+5. Author colored cells, vibrant glyphs on empty cells, and outline-only
+   contours by branching on `ctx.display_mode` in `view`. Set
+   `supports_outline = True` like the scene template. **F** and the engine
+   toolbar's **Mode** button cycle the styles while keeping the model and clock.
+6. Inspect all three modes at representative timestamps as PNG and text.
+   Check that the glyph palette stays bright and saturated against black and
+   that the outline's empty interiors still leave recognizable silhouettes.
+   Use a contact sheet to compare motion, framing, and any loop seam.
 
 ```sh
 cp -R scenes/_template scenes/my_scene
@@ -34,6 +39,8 @@ NON_INTERACTIVE=1 uv run ascii-animation contact-sheet interference \
 NON_INTERACTIVE=1 uv run ascii-animation --tick-rate 120 \
   export interference --fps 60 --duration 4 --loop --loop-ease cut -o waves.mp4
 uv run ascii-animation view interference
+NON_INTERACTIVE=1 uv run ascii-animation --display-mode outline inspect fireworks \
+  --at 5.55 --png outlines.png --text outlines.txt
 ```
 
 Put shared options before the subcommand. Set `NON_INTERACTIVE=1` for agent

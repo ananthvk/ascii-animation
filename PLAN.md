@@ -20,6 +20,8 @@ The framework is an engine and component library. Individual animations are sepa
 - Keep scene code in ordinary Python classes and scripts; scene authors should not need JSON.
 - Support configuration through environment variables as well as CLI options; explicit CLI options override environment values.
 - Support colored and monochrome character output.
+- Provide shared Cells and Glyphs preview and export modes. Allow scenes to
+  supply vivid foreground palettes and a third authored Outline mode.
 - Compose a scene from a background/base and ordered layers. Each cell supports a character, foreground and background color, separate foreground and background opacity, and configurable blending where applicable.
 - Make effects such as glow, haze, blur, trails, glitter, particles, and water ripples optional, attachable components.
 - Let scenes receive typed pointer and keyboard gestures, grid and viewport changes, and custom application messages. Let scenes supply their own help.
@@ -113,6 +115,11 @@ Frame representation (NumPy-backed character, color, and coverage data)
 - Prefer a small, well-tested set of primitives over a full vector graphics engine. Add additional path/fill features when scenes need them.
 
 ### Frame data and rendering
+
+- Keep presentation mode in the resolved scene context so live playback,
+  inspection, and recorded checkpoints use the same view. Clear cell
+  backgrounds after composition for glyphs and outlines, and let the scene
+  draw any brighter palette or geometric contour variant it provides.
 
 - Use flat one-dimensional contiguous arrays for per-cell frame fields when that simplifies composition and improves locality; retain explicit rows/columns and coordinate conversion at API boundaries. NumPy supports flat arrays and reshaping views, so a 2D view can be exposed for debugging without requiring nested Python lists.
 - Validate NumPy as the frame-data foundation with a small benchmark/prototype before expanding the API. It fits vectorized image and frame operations, but simple Python or pygame surfaces may be better for some sparse scene operations. Keep storage behind a frame abstraction so this choice can be revised based on measurements.

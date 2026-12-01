@@ -93,8 +93,12 @@ class Shell:
     flight: float
     origin: float
     target: Point
+    shape: Shape
     palette: Palette
+    scale: float
+    tilt: float
     sparks: tuple[Spark, ...]
+    splits: tuple[tuple[Point, float], ...]
     duration: float
 
     def position(self, age: float) -> Point:
@@ -143,6 +147,7 @@ def make_shell(
     tilt = rng.uniform(-0.40, 0.40)
     turn = rng.uniform(0, tau)
     sparks: list[Spark] = []
+    splits: list[tuple[Point, float]] = []
     for i in range(count):
         angle = tau * (i + rng.uniform(-0.37, 0.37)) / count + turn
         if shape == "palm":
@@ -172,6 +177,7 @@ def make_shell(
         if shape == "crackle" and i % 4 == 0:
             split = rng.uniform(0.34, 0.75)
             center = spark.position(split)
+            splits.append((center, split))
             for j in range(7):
                 ray = j * tau / 7 + rng.uniform(-0.2, 0.2)
                 speed = rng.uniform(4, 13)
@@ -190,7 +196,19 @@ def make_shell(
                     )
                 )
     duration = flight + max(s.start + s.life for s in sparks)
-    return Shell(launched, flight, origin, target, palette, tuple(sparks), duration)
+    return Shell(
+        launched,
+        flight,
+        origin,
+        target,
+        shape,
+        palette,
+        scale,
+        tilt,
+        tuple(sparks),
+        tuple(splits),
+        duration,
+    )
 
 
 def show_from(random: RandomSource) -> tuple[Shell, ...]:

@@ -20,7 +20,7 @@ from .inspection import (
 )
 from .looping import DEFAULT_FADE_SECONDS, LoopSeam, Sample, loop_frames
 from .raster import DEFAULT_GLYPH_MIN_PX
-from .runtime import TICKS_PER_SECOND, Runtime, Scene
+from .runtime import TICKS_PER_SECOND, DisplayMode, Runtime, Scene
 from .scripted import load_inputs
 from .settings import (
     DEFAULT_AA_SAMPLES,
@@ -115,6 +115,12 @@ def configure(
     color: Annotated[
         bool, typer.Option("--color/--monochrome", envvar="ASCII_COLOR")
     ] = True,
+    display_mode: Annotated[
+        DisplayMode | None,
+        typer.Option(
+            envvar="ASCII_DISPLAY_MODE", help="Cells, glyphs, or authored outlines."
+        ),
+    ] = None,
     dither: Annotated[
         bool, typer.Option("--dither/--no-dither", envvar="ASCII_DITHER")
     ] = False,

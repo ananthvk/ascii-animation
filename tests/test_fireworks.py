@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ascii_animation import Context, Key, Pointer, PointerButton
+from ascii_animation import Context, DisplayMode, Key, Pointer, PointerButton
 from ascii_animation.discovery import load_scene
 from ascii_animation.runtime import Runtime
 
@@ -13,21 +13,19 @@ PERIOD = 12
 
 
 def test_show_and_glyph_colors_loop() -> None:
-    """Both animated styles have an exact seam and vivid visible glyphs."""
-    context = Context(192, 84)
+    """All animated styles have an exact seam and legible glyphs."""
     scene = load_scene(FIREWORKS)
-    for foreground_only in (False, True):
-        scene.configure({"foreground_only": str(foreground_only)})
-        runtime = Runtime(scene, context)
+    for mode in DisplayMode:
+        runtime = Runtime(scene, Context(192, 84, display_mode=mode))
         opening = runtime.frame()
         runtime.advance(5.5)
         middle = runtime.frame()
         assert middle.text() != opening.text()
-        assert bool(middle.ba.any()) != foreground_only
-        if foreground_only:
+        assert bool(middle.ba.any()) == (mode is DisplayMode.CELLS)
+        if mode is not DisplayMode.CELLS:
             assert not middle.bg.any()
             vivid = (np.ptp(middle.fg, axis=1) > 100) & (middle.fa > 0.6)
-            assert np.count_nonzero(vivid[: context.cols * 45]) > 40
+            assert np.count_nonzero(vivid[: middle.cols * 45]) > 40
 
         runtime.advance(PERIOD)
         closing = runtime.frame()
@@ -36,6 +34,28 @@ def test_show_and_glyph_colors_loop() -> None:
         assert np.array_equal(closing.fa, opening.fa)
         assert np.array_equal(closing.bg, opening.bg)
         assert np.array_equal(closing.ba, opening.ba)
+
+
+def test_outline_has_an_authored_silhouette_and_keeps_clicks() -> None:
+    """F cycles all modes on the same click and leaves outline interiors empty."""
+    runtime = Runtime(load_scene(FIREWORKS), Context(192, 84))
+    baseline = runtime.fork()
+    runtime.send(Pointer("click", 158, 22, PointerButton.LEFT))
+    for instance in (runtime, baseline):
+        instance.advance(1.29)
+        instance.send(Key("f"))
+    glyphs = runtime.frame()
+    runtime.send(Key("f"))
+    baseline.send(Key("f"))
+    outline = runtime.frame()
+    outline_mode = runtime.display_mode
+    assert outline_mode is DisplayMode.OUTLINE
+    assert np.count_nonzero(outline.fa) < np.count_nonzero(glyphs.fa)
+    assert outline.text() != baseline.frame().text()
+    assert not outline.ba.any()
+    runtime.send(Key("f"))
+    assert runtime.display_mode is DisplayMode.CELLS
+    assert runtime.tick == baseline.tick
 
 
 def test_click_aim_replays_across_loop_and_style_switch() -> None:
