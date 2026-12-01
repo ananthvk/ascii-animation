@@ -213,3 +213,13 @@ This checklist is the continuation point for implementation. Update it as work l
   Verify the natural 24-second seam and export both modes at 30 FPS.
 - [x] Lift glyph-only brightness and chroma on black and review the revised
   PNGs, contact sheet, and 30 FPS export.
+
+## Bundled scene: Harbor Fireworks
+
+- [x] Draw a procedural harbor, suspension bridge, and night skyline with
+  animated reflections and five distinct firework burst shapes.
+- [x] Add a natural 12-second show and seeded, pointer-aimed launches that
+  remain active across the seam. Switch between colored cells and vivid
+  foreground-only ink with **F** or the `foreground_only` scene option.
+- [x] Review PNGs, text frames, and contact sheets across three passes,
+  including scripted clicks. Verify the natural seam and export both modes.

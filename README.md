@@ -117,6 +117,22 @@ NON_INTERACTIVE=1 uv run ascii-animation export moon_valley --duration 24 \
   --fps 30 --loop --loop-ease cut -o moon-valley.mp4
 ```
 
+## Harbor Fireworks
+
+Watch a 12-second fireworks show over a suspension bridge and a city
+waterfront. Left-click the sky to launch a rocket toward the pointer.
+Each click picks a burst shape and palette from a seeded stream. Press **F**
+to switch between glowing cell backgrounds and bright, colored glyphs on
+empty cells. The show loops during continuous playback, so clicks can carry
+across the 12-second seam.
+
+```sh
+uv run ascii-animation --no-hud view fireworks
+uv run ascii-animation --scene-option foreground_only=true view fireworks
+NON_INTERACTIVE=1 uv run ascii-animation export fireworks --duration 12 \
+  --fps 30 --loop --loop-ease cut -o harbor-fireworks.mp4
+```
+
 ## Convert an image
 
 ```sh
