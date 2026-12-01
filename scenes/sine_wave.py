@@ -6,6 +6,7 @@ from typing import override
 
 from ascii_animation import (
     Context,
+    GlyphSize,
     GridResized,
     Ink,
     InputEnabled,
@@ -15,8 +16,10 @@ from ascii_animation import (
     Pointer,
     PointerButton,
     Scene,
+    TextStyle,
     Tick,
     Transition,
+    styled_text,
 )
 from ascii_animation.graphics import curve, label, line, rectangle, smooth_graph
 
@@ -85,8 +88,9 @@ class SineWave(Scene[Model]):
             label(trace, 0, ctx.rows // 2, "~" * ctx.cols, Ink(fg=CYAN))
             return Layer(background), Layer(base), Layer(trace)
 
-        left, right = 2, ctx.cols - 3
-        top, bottom = 3, ctx.rows - 3
+        layout = ctx.layout()
+        left, top = layout.cell(2, 3)
+        right, bottom = layout.cell(77, 27)
         middle = (top + bottom) / 2
         amplitude = (bottom - top) / 3
         rectangle(base, (left, top), (right, bottom), Ink("+", EDGE))
@@ -94,15 +98,21 @@ class SineWave(Scene[Model]):
             x = round(left + (right - left) * quarter / 4)
             line(base, (x, top + 1), (x, bottom - 1), Ink(":", GRID))
         line(base, (left + 1, middle), (right - 1, middle), Ink(".", GRID))
-        label(base, left, 1, "SINE / OSCILLOSCOPE", Ink(fg=CREAM))
-        label(
-            base,
-            left,
-            bottom + 1,
+        titles = ctx.frame()
+        size = GlyphSize(*layout.text_size())
+        styled_text(
+            titles,
+            *layout.cell(2, 1),
+            "SINE / OSCILLOSCOPE",
+            TextStyle(glyph=size, ink=Ink(fg=CREAM)),
+        )
+        hint = (
             "CLICK TO MARK PHASE"
             if model.time >= REVEAL_SECONDS
-            else "ACQUIRING SIGNAL",
-            Ink(fg=EDGE),
+            else "ACQUIRING SIGNAL"
+        )
+        styled_text(
+            titles, *layout.cell(2, 28), hint, TextStyle(glyph=size, ink=Ink(fg=EDGE))
         )
         reveal = min(model.time / REVEAL_SECONDS, 1)
         phase = tau * model.time / PERIOD_SECONDS
@@ -157,7 +167,7 @@ class SineWave(Scene[Model]):
             line(trace, (x, top + 1), (x, bottom - 1), Ink("|", CREAM, fg_alpha=0.3))
             _, y = path((x - left - 1) / (right - left - 2))
             trace.put(x, round(y), Ink("o", CREAM))
-        return Layer(background), Layer(base), Layer(ghost), Layer(trace)
+        return Layer(background), Layer(base), Layer(ghost), Layer(trace), Layer(titles)
 
 
 def create_scene() -> SineWave:

@@ -3,8 +3,8 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
-from .frame import Frame, Ink
-from .graphics import Point
+from .frame import DEFAULT_GLYPH_SIZE, Frame, GlyphSize, Ink
+from .layout import Layout, Point
 
 
 @dataclass(frozen=True)
@@ -31,10 +31,20 @@ class Particle:
         return x + age * vx + 0.5 * ax * age**2, y + age * vy + 0.5 * ay * age**2
 
 
-def draw_particles(frame: Frame, particles: Iterable[Particle], seconds: float) -> None:
+def draw_particles(
+    frame: Frame,
+    particles: Iterable[Particle],
+    seconds: float,
+    *,
+    layout: Layout | None = None,
+) -> None:
+    """Paint live particles, optionally converting positions from design units."""
+    size = DEFAULT_GLYPH_SIZE if layout is None else GlyphSize(*layout.text_size())
     for particle in particles:
         if particle.alive(seconds):
             x, y = particle.position(seconds)
+            if layout is not None:
+                x, y = layout.point(x, y)
             fade = 1 - (seconds - particle.born) / particle.lifespan
             ink = particle.ink
             frame.put(
@@ -45,4 +55,5 @@ def draw_particles(frame: Frame, particles: Iterable[Particle], seconds: float) 
                     fg_alpha=ink.fg_alpha * fade,
                     bg_alpha=ink.bg_alpha * fade,
                 ),
+                glyph_size=size,
             )

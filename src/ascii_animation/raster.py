@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .frame import RGB, Frame
+from .frame import DEFAULT_GLYPH_SIZE, RGB, Frame, GlyphSize
 from .looping import Sample
 
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -48,7 +48,7 @@ class Rasterizer:
         self.content = pygame.Rect(0, 0, cols * self.cell_w, rows * self.cell_h)
         # Keep a uniform integer cell size so glyphs and pointer hits align.
         self.content.center = self.native_size[0] // 2, self.native_size[1] // 2
-        self.font = pygame.font.SysFont(font, max(self.cell_h, MIN_FONT_RASTER_PX))
+        self._font = lru_cache(maxsize=32)(self._make_font)
         self._glyph = lru_cache(maxsize=GLYPH_CACHE_SIZE)(self._make_glyph)
 
     def with_grid(self, cols: int, rows: int) -> Rasterizer:
@@ -82,21 +82,35 @@ class Rasterizer:
         row = (ny - self.content.y) // self.cell_h
         return col, row, self.content.collidepoint(nx, ny)
 
-    def _make_glyph(self, glyph: str, color: RGB, alpha: int) -> pygame.Surface:
-        if min(self.cell_w, self.cell_h) < self.glyph_min_px:
+    def _make_font(self, height: int, bold: bool) -> pygame.font.Font:
+        """Cache font variants separately from colored glyph surfaces."""
+        return pygame.font.SysFont(
+            self.font_name, max(height, MIN_FONT_RASTER_PX), bold=bold
+        )
+
+    def _make_glyph(
+        self,
+        glyph: str,
+        color: RGB,
+        alpha: int,
+        style: GlyphSize,
+    ) -> pygame.Surface:
+        """Rasterize one glyph or its color fallback in the requested box."""
+        width, height = self.cell_w * style.cols, self.cell_h * style.rows
+        if min(width, height) < self.glyph_min_px:
             # The glyph strokes are smaller than a pixel here. Preserve the
             # painted cell as color so a dense preview remains legible.
-            rendered = pygame.Surface((self.cell_w, self.cell_h))
+            rendered = pygame.Surface((width, height))
             rendered.fill(color)
             rendered.set_alpha(alpha)
             return rendered
-        rendered = self.font.render(glyph, True, color)
-        if rendered.get_width() > self.cell_w or rendered.get_height() > self.cell_h:
+        rendered = self._font(height, style.bold).render(glyph, True, color)
+        if rendered.get_width() > width or rendered.get_height() > height:
             rendered = pygame.transform.smoothscale(
                 rendered,
                 (
-                    min(self.cell_w, rendered.get_width()),
-                    min(self.cell_h, rendered.get_height()),
+                    min(width, rendered.get_width()),
+                    min(height, rendered.get_height()),
                 ),
             )
         rendered.set_alpha(alpha)
@@ -118,20 +132,24 @@ class Rasterizer:
         batch: list[tuple[pygame.Surface, pygame.Rect]] = []
         for index in np.flatnonzero((frame.glyph != " ") & (frame.fa > 0)):
             row, col = divmod(int(index), frame.cols)
+            style = frame.glyph_sizes.get(int(index), DEFAULT_GLYPH_SIZE)
             red, green, blue = map(int, fg[index])
             glyph = self._glyph(
                 str(frame.glyph[index]),
                 (red, green, blue),
                 round(float(frame.fa[index]) * 255),
+                style,
             )
             target = glyph.get_rect(
                 center=(
-                    self.content.x + col * self.cell_w + self.cell_w // 2,
-                    self.content.y + row * self.cell_h + self.cell_h // 2,
+                    self.content.x + col * self.cell_w + self.cell_w * style.cols // 2,
+                    self.content.y + row * self.cell_h + self.cell_h * style.rows // 2,
                 )
             )
             batch.append((glyph, target))
+        surface.set_clip(self.content)
         surface.blits(batch, doreturn=False)
+        surface.set_clip(None)
         if self.native_size != self.size:
             return pygame.transform.smoothscale(surface, self.size)
         return surface

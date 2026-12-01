@@ -102,3 +102,16 @@ This checklist is the continuation point for implementation. Update it as work l
 - Exported a four-second source with a half-second overlap. FFprobe reported 210 frames at 60 FPS, and decoded adjacent frames continued across the seam.
 - Exercised the viewer with an 8 FPS preview and 30 FPS recording, changed grid and AA during capture, and enabled the clip seam independently. FFprobe reported 41 frames at 30 FPS, with 41 distinct decoded images.
 - Format, lint, strict typing, spelling, and all 23 focused tests passed.
+
+## Milestone 10: Resolution independent layout, text, and effects
+
+- [x] Add design coordinates and use them for the bundled scenes, including interactive geometry.
+- [x] Add per-block glyph size and terminal-style text layout.
+- [x] Support foreground, background, and combined built-in effects. Keep Embers on foreground effects.
+- [x] Compare previews across cell grids and output resolutions.
+
+## Milestone 11: Scene settings, viewer controls, and headless operation
+
+- [ ] Resolve scene defaults, custom options and easing alongside CLI and environment settings.
+- [ ] Add HUD visibility, fullscreen, speed controls, and a noninteractive guard.
+- [ ] Document API definitions, update the guide and plan, and verify viewer and headless paths.

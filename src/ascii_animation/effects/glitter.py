@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..frame import Frame, Ink
+from .channels import EffectChannels
 
 
 @dataclass(frozen=True)
@@ -12,7 +13,8 @@ class Glitter:
     phase: int
     density: float = 0.05
     seed: int = 0
-    ink: Ink = Ink("*", (255, 248, 204))
+    ink: Ink = Ink("*", (255, 248, 204), bg=(95, 78, 35), bg_alpha=0.3)
+    channels: EffectChannels = "foreground"
 
     def __post_init__(self) -> None:
         if not 0 <= self.density <= 1:

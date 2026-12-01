@@ -7,6 +7,7 @@ import numpy as np
 
 from ..frame import Frame
 from ..graphics import Point
+from .channels import EffectChannels, select_channels
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,7 @@ class Ripple:
     speed: float = 18
     width: float = 5
     amplitude: float = 2
+    channels: EffectChannels = "both"
 
     def __post_init__(self) -> None:
         if not all(
@@ -52,4 +54,10 @@ class Ripple:
         result.bg[:] = frame.bg[index]
         result.fa[:] = frame.fa[index]
         result.ba[:] = frame.ba[index]
-        return result
+        if frame.glyph_sizes:
+            result.glyph_sizes = {
+                target: frame.glyph_sizes[int(source)]
+                for target, source in enumerate(index)
+                if int(source) in frame.glyph_sizes
+            }
+        return select_channels(frame, result, self.channels)

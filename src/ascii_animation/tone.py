@@ -47,6 +47,7 @@ def paint_intensity(
     else:
         levels += 0.5
     # Casting positive levels truncates, including the ordered thresholds.
+    frame.glyph_sizes.clear()
     frame.glyph[:] = palette[levels.astype(np.intp)].ravel()
     frame.fa[:] = (frame.glyph != " ") * ink.fg_alpha
     frame.fg[:] = ink.fg

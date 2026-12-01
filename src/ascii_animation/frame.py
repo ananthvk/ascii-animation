@@ -32,6 +32,23 @@ class Ink:
             raise ValueError("RGB channels must fit in a byte")
 
 
+@dataclass(frozen=True)
+class GlyphSize:
+    """A glyph's raster box in logical cells, anchored at its top left."""
+
+    cols: int = 1
+    rows: int = 1
+    bold: bool = False
+
+    def __post_init__(self) -> None:
+        """Reject zero and negative glyph dimensions."""
+        if min(self.cols, self.rows) < 1:
+            raise ValueError("Glyph dimensions must be positive")
+
+
+DEFAULT_GLYPH_SIZE = GlyphSize()
+
+
 class Frame:
     def __init__(self, cols: int, rows: int) -> None:
         if min(cols, rows) < 1:
@@ -43,13 +60,27 @@ class Frame:
         self.bg = np.zeros_like(self.fg)
         self.fa = np.zeros(cells, np.float32)
         self.ba = np.zeros_like(self.fa)
+        self.glyph_sizes: dict[int, GlyphSize] = {}
 
-    def put(self, x: int, y: int, ink: Ink, glyph: str | None = None) -> None:
+    def put(
+        self,
+        x: int,
+        y: int,
+        ink: Ink,
+        glyph: str | None = None,
+        *,
+        glyph_size: GlyphSize = DEFAULT_GLYPH_SIZE,
+    ) -> None:
+        """Paint one cell and record a larger raster box only when requested."""
         if 0 <= x < self.cols and 0 <= y < self.rows:
             i = y * self.cols + x
             self.glyph[i] = glyph if glyph is not None else ink.glyph
             self.fg[i], self.bg[i] = ink.fg, ink.bg
             self.fa[i], self.ba[i] = ink.fg_alpha, ink.bg_alpha
+            if glyph_size != DEFAULT_GLYPH_SIZE:
+                self.glyph_sizes[i] = glyph_size
+            elif self.glyph_sizes:
+                self.glyph_sizes.pop(i, None)
 
     def copy(self) -> Frame:
         result = Frame(self.cols, self.rows)
@@ -58,6 +89,7 @@ class Frame:
         result.bg[:] = self.bg
         result.fa[:] = self.fa
         result.ba[:] = self.ba
+        result.glyph_sizes.update(self.glyph_sizes)
         return result
 
     @property
@@ -112,4 +144,11 @@ def compose(cols: int, rows: int, layers: Iterable[Layer]) -> Frame:
         visible = src.fa > 0
         out.glyph[visible] = src.glyph[visible]
         out.glyph[out.fa == 0] = " "
+        # Spans are sparse to keep ordinary high-density frames compact.
+        for index in list(out.glyph_sizes):
+            if visible[index] or out.fa[index] == 0:
+                del out.glyph_sizes[index]
+        out.glyph_sizes.update(
+            (index, size) for index, size in src.glyph_sizes.items() if visible[index]
+        )
     return out

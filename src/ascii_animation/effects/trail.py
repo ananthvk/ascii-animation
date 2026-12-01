@@ -3,12 +3,14 @@
 from dataclasses import dataclass
 
 from ..frame import Frame, Layer, compose
+from .channels import EffectChannels, select_channels
 
 
 @dataclass(frozen=True)
 class Trail:
     history: tuple[Frame, ...]
     decay: float = 0.5
+    channels: EffectChannels = "both"
 
     def __post_init__(self) -> None:
         if not 0 <= self.decay <= 1:
@@ -22,5 +24,12 @@ class Trail:
             faded = old.copy()
             faded.fa *= self.decay**age
             faded.ba *= self.decay**age
+            if self.channels == "foreground":
+                faded.ba[:] = 0
             layers.append(Layer(faded))
-        return compose(frame.cols, frame.rows, (*layers, Layer(frame)))
+        latest = frame
+        if self.channels == "foreground":
+            latest = frame.copy()
+            latest.ba[:] = 0
+        result = compose(frame.cols, frame.rows, (*layers, Layer(latest)))
+        return select_channels(frame, result, self.channels)

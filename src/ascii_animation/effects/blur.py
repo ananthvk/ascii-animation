@@ -6,6 +6,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ..frame import Floats, Frame
+from .channels import EffectChannels, select_channels
 
 
 def _mean(values: Floats, radius: int) -> Floats:
@@ -24,6 +25,7 @@ def _mean(values: Floats, radius: int) -> Floats:
 @dataclass(frozen=True)
 class Blur:
     radius: int = 1
+    channels: EffectChannels = "both"
 
     def __post_init__(self) -> None:
         if self.radius < 1:
@@ -33,7 +35,7 @@ class Blur:
         result = frame.copy()
         self._blur_plane(frame, frame.bg, frame.ba, result.bg, result.ba)
         self._blur_plane(frame, frame.fg, frame.fa, result.fg)
-        return result
+        return select_channels(frame, result, self.channels)
 
     def _blur_plane(
         self,

@@ -10,19 +10,23 @@ import numpy as np
 from ascii_animation import (
     Context,
     GlyphCycle,
+    GlyphSize,
     GridResized,
     Ink,
     Key,
     Layer,
+    Layout,
     Message,
     Pointer,
     PointerButton,
     Scene,
+    TextStyle,
     Tick,
     Transition,
+    styled_text,
 )
 from ascii_animation.effects import Glitter, Glow
-from ascii_animation.graphics import ellipse, label, line, polygon
+from ascii_animation.graphics import ellipse, line, polygon
 from ascii_animation.particles import Particle, draw_particles
 
 NIGHT = (10, 13, 22)
@@ -38,15 +42,17 @@ LIFT = (0.0, -2.0)
 FLAME = GlyphCycle("#@*+*@", 0.11)
 REFLECTION_PEAK = 0.34
 GLINTS_PER_SECOND = 6
+LANTERN_ORIGIN = (40.0, 20.4)
+OUTLINE = ((-6, -2), (-4, -5), (4, -5), (6, -2), (4, 3), (-4, 3))
 
 
 @dataclass(frozen=True)
 class Model:
-    source: tuple[float, float]
+    grid: tuple[int, int]
     seed: int
     time: float = 0
     sparks: tuple[Particle, ...] = ()
-    hover: tuple[int, int] | None = None
+    hover: tuple[float, float] | None = None
     holding: bool = False
     dither: bool = False
 
@@ -80,10 +86,11 @@ class Embers(Scene[Model]):
 
     @override
     def init(self, ctx: Context) -> Model:
-        return Model((ctx.cols // 2, ctx.rows * 0.68), ctx.seed, dither=ctx.dither)
+        return Model((ctx.cols, ctx.rows), ctx.seed, dither=ctx.dither)
 
     @override
     def update(self, model: Model, msg: Message) -> Transition[Model]:
+        layout = Layout(*model.grid)
         match msg:
             case Tick():
                 sparks = tuple(p for p in model.sparks if p.alive(msg.seconds))
@@ -91,15 +98,14 @@ class Embers(Scene[Model]):
                 if int(msg.seconds / EMISSION_SECONDS + 1e-9) > int(
                     (msg.number - 1) / msg.rate / EMISSION_SECONDS + 1e-9
                 ):
-                    model = burst(model, model.source, count=2)
+                    model = burst(model, LANTERN_ORIGIN, count=2)
                     if model.holding and model.hover is not None:
                         model = burst(model, model.hover, count=3)
             case Pointer(kind="click", button=PointerButton.LEFT, x=x, y=y):
-                model = burst(model, (x, y), count=SPARKS_PER_BURST)
+                model = burst(model, layout.inverse(x, y), count=SPARKS_PER_BURST)
             case Pointer(kind="hold", button=PointerButton.LEFT, x=x, y=y, inside=True):
-                model = replace(
-                    burst(model, (x, y), count=4), holding=True, hover=(x, y)
-                )
+                point = layout.inverse(x, y)
+                model = replace(burst(model, point, count=4), holding=True, hover=point)
             case Pointer(kind="release", button=PointerButton.LEFT):
                 model = replace(model, holding=False)
             case Pointer(kind="click", button=PointerButton.RIGHT) | Key("c", "down"):
@@ -107,32 +113,11 @@ class Embers(Scene[Model]):
             case Key("d", "down"):
                 model = replace(model, dither=not model.dither)
             case Pointer(kind="hover", x=x, y=y):
-                model = replace(model, hover=(x, y))
+                model = replace(model, hover=layout.inverse(x, y))
             case Pointer(kind="leave"):
                 model = replace(model, hover=None)
-            case GridResized(previous=(old_cols, old_rows), cols=cols, rows=rows):
-
-                def scaled(point: tuple[float, float]) -> tuple[float, float]:
-                    return point[0] * cols / old_cols, point[1] * rows / old_rows
-
-                # Rescale the existing sparks so a density change preserves the
-                # fire the viewer has already built up.
-                sparks = tuple(
-                    replace(
-                        p,
-                        origin=scaled(p.origin),
-                        velocity=scaled(p.velocity),
-                        acceleration=scaled(p.acceleration),
-                    )
-                    for p in model.sparks
-                )
-                model = replace(
-                    model,
-                    source=(cols // 2, rows * 0.68),
-                    sparks=sparks,
-                    hover=None,
-                    holding=False,
-                )
+            case GridResized(cols=cols, rows=rows):
+                model = replace(model, grid=(cols, rows))
         return Transition(model)
 
     @override
@@ -140,12 +125,14 @@ class Embers(Scene[Model]):
         night, lamp, light = ctx.frame(), ctx.frame(), ctx.frame()
         night.bg[:] = NIGHT
         night.ba[:] = 1
-        x, y = model.source
-        floor = min(ctx.rows - 2, y + 4)
+        layout = ctx.layout()
+        x, y = LANTERN_ORIGIN
+        x_cell, _ = layout.point(x, y)
+        _, floor = layout.point(x, y + 4)
         ground = ctx.frame()
         row, col = np.ogrid[: ctx.rows, : ctx.cols]
         # Use cell-relative widths so the reflection survives a density change.
-        distance = ((col - x) / (ctx.cols * 0.27)) ** 2 + (
+        distance = ((col - x_cell) / (ctx.cols * 0.27)) ** 2 + (
             (row - floor) / (ctx.rows * 0.12)
         ) ** 2
         reflection = np.where(row >= floor, REFLECTION_PEAK * np.exp(-distance), 0)
@@ -153,36 +140,47 @@ class Embers(Scene[Model]):
             ground, reflection, Ink(fg=COPPER, fg_alpha=0.34), dither=model.dither
         )
         line(lamp, (0, floor), (ctx.cols - 1, floor), Ink(".", FLOOR))
-        ellipse(lamp, (x, floor), (ctx.cols * 0.28, 1), Ink(".", FLOOR))
-        outline = [
-            (x - 6, y - 2),
-            (x - 4, y - 5),
-            (x + 4, y - 5),
-            (x + 6, y - 2),
-            (x + 4, y + 3),
-            (x - 4, y + 3),
-        ]
+        ellipse(lamp, (x_cell, floor), layout.point(22.4, 1), Ink(".", FLOOR))
+        outline = [layout.point(x + dx, y + dy) for dx, dy in OUTLINE]
         polygon(lamp, outline, Ink(":", COPPER), directional=True)
-        ellipse(lamp, (x, y - 6), (2, 1), Ink(".", COPPER))
+        ellipse(lamp, layout.point(x, y - 6), layout.point(2, 1), Ink(".", COPPER))
         ellipse(
             light,
-            (x, y + 0.4 * sin(model.time * 9)),
-            (2, 1.4),
+            layout.point(x, y + 0.4 * sin(model.time * 9)),
+            layout.point(2, 1.4),
             Ink(ctx.shade(0.72), EMBER),
             fill=True,
         )
-        light.put(round(x), round(y), Ink(FLAME.at(model.time), GOLD))
+        size = GlyphSize(*layout.text_size())
+        light.put(*layout.cell(x, y), Ink(FLAME.at(model.time), GOLD), glyph_size=size)
         if model.hover is not None:
-            light.put(*model.hover, Ink("+", COPPER, fg_alpha=0.34))
-        draw_particles(light, model.sparks, model.time)
-        label(lamp, 2, 1, "EMBER / LANTERN", Ink(fg=PALE))
-        label(lamp, 2, ctx.rows - 2, "CLICK TO SCATTER SPARKS", Ink(fg=COOL))
-        glints = Glitter(phase=int(model.time * GLINTS_PER_SECOND), seed=ctx.seed)
+            light.put(*layout.cell(*model.hover), Ink("+", COPPER, fg_alpha=0.34))
+        draw_particles(light, model.sparks, model.time, layout=layout)
+        titles = ctx.frame()
+        heading = GlyphSize(*layout.text_size(2), bold=True)
+        styled_text(
+            titles,
+            *layout.cell(2, 1),
+            "EMBER / LANTERN",
+            TextStyle(glyph=heading, ink=Ink(fg=PALE)),
+        )
+        styled_text(
+            titles,
+            *layout.cell(2, 28),
+            "CLICK TO SCATTER SPARKS",
+            TextStyle(glyph=size, ink=Ink(fg=COOL)),
+        )
+        glints = Glitter(
+            phase=int(model.time * GLINTS_PER_SECOND),
+            seed=ctx.seed,
+            channels="foreground",
+        )
         return (
             Layer(night),
             Layer(ground),
             Layer(lamp),
-            Layer(light, effects=(glints, Glow())),
+            Layer(light, effects=(glints, Glow(channels="foreground"))),
+            Layer(titles),
         )
 
 

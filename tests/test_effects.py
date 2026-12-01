@@ -68,3 +68,14 @@ def test_ripple_moves_a_ring_of_cells_with_their_style() -> None:
     assert result.glyph[3] == "x"
     assert tuple(result.fg[3]) == (120, 50, 10)
     assert source.glyph[3] == " "
+
+
+def test_foreground_glow_does_not_darkly_fill_the_background() -> None:
+    """A character halo draws neighbors without changing either background plane."""
+    source = Frame(3, 3)
+    source.put(1, 1, Ink("*", (240, 120, 60), (14, 8, 2), bg_alpha=1))
+    glow = Glow(channels="foreground")(source)
+    assert glow.glyph[5] == "."
+    assert glow.fa[5] > 0
+    assert (glow.bg == source.bg).all()
+    assert (glow.ba == source.ba).all()

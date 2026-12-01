@@ -1,6 +1,7 @@
 """Public scene-authoring API."""
 
-from .frame import Frame, FrameEffect, Ink, Layer
+from .frame import Frame, FrameEffect, GlyphSize, Ink, Layer
+from .layout import Layout
 from .runtime import (
     Context,
     DrawingOptionsChanged,
@@ -17,9 +18,14 @@ from .runtime import (
     Transition,
     ViewportResized,
 )
+from .text import TextStyle, styled_text
 from .tone import GlyphCycle, paint_intensity
 
 __all__ = [
+    "GlyphSize",
+    "Layout",
+    "TextStyle",
+    "styled_text",
     "FrameEffect",
     "GlyphCycle",
     "paint_intensity",
