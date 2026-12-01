@@ -23,6 +23,7 @@ from .settings import (
     DEFAULT_FPS,
     DEFAULT_GRID_STEP,
     DEFAULT_HEIGHT,
+    DEFAULT_LOOP_FADE_STEP,
     DEFAULT_PREVIEW_FPS,
     DEFAULT_ROWS,
     DEFAULT_SPEED,
@@ -322,6 +323,10 @@ def view(
         typer.Option("--loop-export/--no-loop-export", envvar="ASCII_LOOP_EXPORT"),
     ] = None,
     loop_fade: FadeOption = DEFAULT_FADE_SECONDS,
+    loop_fade_step: Annotated[
+        float,
+        typer.Option(envvar="ASCII_LOOP_FADE_STEP"),
+    ] = DEFAULT_LOOP_FADE_STEP,
     loop_ease: EasingOption = "sine",
 ) -> None:
     """Play continuously or loop at the clip duration."""

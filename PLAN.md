@@ -172,7 +172,7 @@ src/ascii_animation/
   export/        fixed-time rendering and FFmpeg video encoding
   viewer/        pygame playback, recording controls, and scene selection UI
   cli/           Typer command-line entry points and environment configuration
-scenes/          discoverable standalone Python animation scripts (default location)
+scenes/          discoverable scene directories with local helpers and assets
 tests/           focused tests for contracts and deterministic behavior
 ```
 
@@ -212,7 +212,7 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 
 ## Not in the first milestone
 
-- Video-to-ASCII conversion and scene packages with bundled assets.
+- Video-to-ASCII conversion.
 - A full 3D renderer or physics engine (scene-authored 2D projections remain in scope).
 - A comprehensive effect catalog before the effect API is validated.
 - A visual scene editor or required scene serialization format.
@@ -241,4 +241,10 @@ Avoid splitting code into modules without a clear responsibility or introducing 
 - Use Pillow to decode a still image and shared options to fit it to an aspect-correct cell grid. Map image channels to glyph intensity with optional normalization, brightness, contrast, gamma, inversion, and dithering. Support source colors, fixed ink, custom palettes, and separate foreground and background opacity.
 - Expose conversion both as a headless CLI and as an immutable texture loader. Cache disk-backed conversions by path and options. Keep decoder work in scene setup, so rendering only positions, scales, and composites textures.
 - Export plain glyph grids, truecolor ANSI, and transparent or matted PNGs from the same texture. A scene uses the existing layer model and compositor.
-- Keep scene discovery unchanged for this revision. A later revision can define a scene folder, entry point, relative asset paths, and local helper modules.
+- Use named scene folders with a `scene.py` entry point, isolated relative imports, and scene-relative asset resolution. Continue accepting legacy single-file scenes.
+
+## Scene packages and playback feedback
+
+- Bundle scene code and assets without a global working-directory change. Expose the resolved scene directory and separate path helpers for general package data and the `assets/` directory.
+- Keep a runnable starter package and a complete asset-driven example. Give agents a scene-author guide with explicit discover, inspect, and export commands.
+- Show repeat playhead and total source duration, applied overlap, effective repeat period, and measured preview FPS. Expose a configurable fade adjustment step and carry live changes through recording checkpoints.

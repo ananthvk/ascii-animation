@@ -55,6 +55,8 @@ type Action = Literal[
     "loop",
     "loop_export",
     "ease",
+    "shorter_fade",
+    "longer_fade",
     "aa",
     "hide",
     "fullscreen",
@@ -74,6 +76,8 @@ SHORTCUTS: dict[int, Action] = {
     pygame.K_LEFTBRACKET: "coarser",
     pygame.K_RIGHTBRACKET: "finer",
     pygame.K_l: "loop",
+    pygame.K_COMMA: "shorter_fade",
+    pygame.K_PERIOD: "longer_fade",
     pygame.K_MINUS: "slower",
     pygame.K_KP_MINUS: "slower",
     pygame.K_PLUS: "faster",
@@ -163,11 +167,12 @@ class Viewer:
         )
         self.recording: ReplayRecording[object] = ReplayRecording(settings.fps)
         self.status = ""
+        self.preview_fps = 0.0
         self._exported = False
 
     @property
     def name(self) -> str:
-        """Return the filename stem of the selected scene."""
+        """Return the discovery name of the selected scene."""
         return self.names[self.index]
 
     @property
@@ -339,6 +344,8 @@ class Viewer:
         window_actions: tuple[tuple[Action, str], ...] = (
             ("slower", "- Speed"),
             ("faster", "+ Speed"),
+            ("shorter_fade", "- Fade"),
+            ("longer_fade", "+ Fade"),
             ("hide", "Hide HUD"),
             ("fullscreen", "Windowed" if self.fullscreen else "Fullscreen"),
         )
@@ -431,6 +438,13 @@ class Viewer:
                     self.seam = self._seam(easing)
                     if self.player.loop is not None:
                         self.player.set_loop(self.seam)
+                case "shorter_fade" | "longer_fade":
+                    step = self.settings.loop_fade_step
+                    adjustment = step if action == "longer_fade" else -step
+                    seconds = max(0, self.seam.seconds + adjustment)
+                    self.seam = replace(self.seam, seconds=seconds)
+                    if self.player.loop is not None:
+                        self.player.set_loop(self.seam)
                 case "slower" | "faster":
                     step = self.settings.speed_step
                     speed = self.player.speed
@@ -476,6 +490,8 @@ class Viewer:
                 "reset",
                 "loop",
                 "ease",
+                "shorter_fade",
+                "longer_fade",
                 "aa",
                 "slower",
                 "faster",
@@ -500,18 +516,14 @@ class Viewer:
         top = self._toolbar_top
         screen.fill(PANEL, (0, top, self.width, TOOLBAR_HEIGHT))
         marker = "PLAYING" if not self.paused else "PAUSED"
+        time_label = f"{self.seconds:05.2f}s"
+        if self.player.loop is not None:
+            time_label = f"{self.seconds:05.2f} / {self.player.duration:05.2f}s"
         status = (
-            f"{self.name} / {marker} {self.seconds:05.2f}s / {self.player.speed:.4g}x"
+            f"{self.name} / {marker} {time_label} / {self.player.speed:.4g}x"
             f" / Grid {self.cols} x {self.rows}"
         )
-        screen.blit(self.font.render(status, True, TEXT), (2 * UNIT, top + UNIT))
-        recording = self.recording
-        if recording.available:
-            capture = f"{recording.state.name}  {recording.seconds:.2f}s"
-            note = self.font.render(
-                capture, True, RECORD if recording.active else SUBTLE
-            )
-            screen.blit(note, (self.width - 2 * UNIT - note.get_width(), top + UNIT))
+        self._toolbar_text(screen, status)
         mouse = pygame.mouse.get_pos()
         for button in self.buttons():
             hovered = button.enabled and button.rect.collidepoint(mouse)
@@ -520,15 +532,53 @@ class Viewer:
             pygame.draw.rect(screen, EDGE if hovered else PANEL, button.rect, width=1)
             title = self.font.render(button.text, True, color)
             screen.blit(title, title.get_rect(center=button.rect.center))
-        size_note = self.font.render(
-            f"{self.canvas_size[0]} x {self.canvas_size[1]} px", True, SUBTLE
-        )
-        screen.blit(
-            size_note, (self.width - 2 * UNIT - size_note.get_width(), top + 18 * UNIT)
-        )
+        metrics = f"{self.canvas_size[0]} x {self.canvas_size[1]} px"
+        fade = f"Fade {self.seam.seconds:.2f}s"
+        if self.player.loop is not None:
+            applied = self.seam.overlap(self.player.duration)
+            if not math.isclose(applied, self.seam.seconds):
+                fade += f" ({applied:.2f}s used)"
+        if (cycle := self.player.cycle_seconds) is not None:
+            fade += f" / Cycle {cycle:.2f}s"
+        footer_x = self._toolbar_top + 18 * UNIT
+        right = self.font.render(f"{fade} / {metrics}", True, SUBTLE)
+        screen.blit(right, (self.width - 2 * UNIT - right.get_width(), footer_x))
         if self.status:
-            note = self.font.render(self.status, True, SUBTLE)
-            screen.blit(note, (2 * UNIT, top + 18 * UNIT))
+            clip = screen.get_clip()
+            screen.set_clip(
+                (
+                    2 * UNIT,
+                    footer_x,
+                    max(0, self.width - right.get_width() - 5 * UNIT),
+                    self.font.get_linesize(),
+                )
+            )
+            screen.blit(
+                self.font.render(self.status, True, SUBTLE), (2 * UNIT, footer_x)
+            )
+            screen.set_clip(clip)
+
+    def _toolbar_text(self, screen: pygame.Surface, status: str) -> None:
+        """Fit the playhead status beside capture state and measured FPS."""
+        top = self._toolbar_top + UNIT
+        fps = f"{self.preview_fps:.1f} FPS" if self.preview_fps > 0 else "-- FPS"
+        recording = self.recording
+        capture = (
+            f"{recording.state.name} {recording.seconds:.2f}s / "
+            if recording.available
+            else ""
+        )
+        note = self.font.render(
+            capture + fps, True, RECORD if recording.active else SUBTLE
+        )
+        right = self.width - 2 * UNIT - note.get_width()
+        screen.blit(note, (right, top))
+        clip = screen.get_clip()
+        screen.set_clip(
+            (2 * UNIT, top, max(0, right - 3 * UNIT), self.font.get_linesize())
+        )
+        screen.blit(self.font.render(status, True, TEXT), (2 * UNIT, top))
+        screen.set_clip(clip)
 
     def draw(self, screen: pygame.Surface, frame: Sample) -> None:
         """Present the scene and any enabled viewer controls."""
@@ -560,7 +610,7 @@ class Viewer:
             "Space: play/pause   Home: restart   Arrows: switch scene",
             "[ / ]: change grid   F5-F8: record / pause / stop / save",
             "L: repeat preview   Clip loop: crossfade exported clips",
-            "Ease: choose the curve for the loop seam",
+            "Ease: choose the loop curve   , / .: change fade duration",
             "AA: toggle subcell smoothing   F9: export scene",
             "+ / -: change speed    H: hide or restore the viewer HUD",
             "F11: toggle fullscreen   ? or Esc: close help",
@@ -721,6 +771,7 @@ class Viewer:
                 self.draw(screen, self.player.sample())
                 pygame.display.flip()
                 elapsed = clock.tick(self.settings.preview_fps) / MILLISECONDS
+                self.preview_fps = clock.get_fps()
                 # Eliminate the time spent in a synchronous encoder from playback.
                 if self._exported:
                     elapsed = 0

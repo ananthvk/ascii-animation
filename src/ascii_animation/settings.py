@@ -29,6 +29,7 @@ DEFAULT_GRID_STEP = 1.15
 DEFAULT_DURATION = 4.0
 DEFAULT_SPEED = 1.0
 DEFAULT_SPEED_STEP = 0.25
+DEFAULT_LOOP_FADE_STEP = 0.1
 
 
 def default_scene_directory() -> Path:
@@ -77,6 +78,9 @@ class Settings(BaseModel):
     loop: bool = False
     loop_export: bool | None = None
     loop_fade: float = Field(default=DEFAULT_FADE_SECONDS, ge=0, allow_inf_nan=False)
+    loop_fade_step: float = Field(
+        default=DEFAULT_LOOP_FADE_STEP, gt=0, allow_inf_nan=False
+    )
     loop_ease: str = "sine"
 
     def for_scene[M](self, scene: Scene[M], explicit: Collection[str]) -> Settings:

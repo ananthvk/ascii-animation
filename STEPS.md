@@ -49,7 +49,6 @@ This checklist is the continuation point for implementation. Update it as work l
 - [ ] Add video-to-ASCII conversion using the shared image pipeline.
 - [ ] Explore edge-aware glyph selection for media conversion.
 - [ ] Revisit disk-backed recording only if actual workloads justify it.
-- [ ] Design scene directories, their entry point, and automatic relative asset resolution.
 
 ## Decisions and implementation notes
 
@@ -165,6 +164,12 @@ This checklist is the continuation point for implementation. Update it as work l
 
 ## Milestone 16: Loop HUD and scene author workflow
 
-- [ ] Show loop playhead and total length, effective repeat period, and measured preview FPS.
-- [ ] Add live overlap controls and a configurable fade step. Verify that recording checkpoints retain fade changes.
-- [ ] Provide a scene template, update the scene author guide and engine docs, and inspect the new HUD and demo.
+- [x] Show loop playhead and total length, effective repeat period, and measured preview FPS.
+- [x] Add live overlap controls and a configurable fade step. Verify that recording checkpoints retain fade changes.
+- [x] Provide a scene template, update the scene author guide and engine docs, and inspect the new HUD and demo.
+
+### Verification
+
+- Exported the packaged Moon Drift scene from outside the checkout. FFprobe reported 180 frames at 30 FPS for its six-second orbit.
+- Inspected Moon Drift as PNG and text and exercised the HUD with live fade adjustments. The HUD reported source duration, actual repeat period, and measured FPS.
+- Copied the starter into a separate scene root and inspected it headlessly. Tests cover same-name package isolation, lazy relative imports, asset paths, and recorded fade changes. All 50 tests and code checks passed.

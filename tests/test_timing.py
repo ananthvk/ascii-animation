@@ -1,3 +1,5 @@
+import pytest
+
 from ascii_animation import (
     Context,
     Frame,
@@ -143,3 +145,31 @@ def test_replay_speed_changes_preserve_output_timestamps() -> None:
         "4",
         "8",
     ]
+
+
+def test_repeat_period_uses_overlap_and_playback_speed() -> None:
+    """Report actual repeat duration rather than the source playhead limit."""
+    player = Player(Runtime(Counter(), Context(1, 1)), 6, LoopSeam(0.8), speed=2)
+    assert player.cycle_seconds == 2.6
+    player.set_loop(LoopSeam(0.8, "cut"))
+    assert player.cycle_seconds == 3
+    player.set_loop(None)
+    assert player.cycle_seconds is None
+
+
+def test_replay_uses_the_fade_at_each_checkpoint() -> None:
+    """Fade changes made during capture affect later samples only."""
+    player = Player(Runtime(Counter(), Context(1, 1)), 2, LoopSeam(0.2))
+    recording: ReplayRecording[int] = ReplayRecording(4)
+    recording.start(player)
+    recording.elapse(1.1)
+    player.advance(1.1)
+    player.set_loop(LoopSeam(0.8, "linear"))
+    recording.checkpoint(player)
+    recording.elapse(0.6)
+    player.advance(0.6)
+    recording.stop()
+    frames = list(recording.frames())
+    assert isinstance(frames[4], Frame)  # 1.00s, before the adjustment
+    assert isinstance(frames[5], BlendSample)  # 1.25s, inside the new overlap
+    assert frames[5].weight == pytest.approx(0.0625)

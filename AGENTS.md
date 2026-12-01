@@ -2,9 +2,16 @@
 
 ## Project intent
 
-This repository builds a reusable Python framework for interactive and exported ASCII animations. Read [PLAN.md](PLAN.md) before making architectural changes. Resume implementation from [STEPS.md](STEPS.md), mark completed steps there, and commit each completed milestone with a conventional commit message. Read [DOCS.md](DOCS.md) for the runtime and scene contracts. Use [AGENTS_USER.md](AGENTS_USER.md) when authoring scenes with the published APIs. The engine is the product; example animations are consumers of its public API.
+This repository builds a reusable Python framework for interactive and exported ASCII animations. Read [PLAN.md](PLAN.md) before making architectural changes. Resume implementation from [STEPS.md](STEPS.md), mark completed steps there, and commit each completed milestone with a conventional commit message. Read [DOCS.md](DOCS.md) for the runtime and scene contracts. The engine is the product; example animations are consumers of its public API.
 
 Keep scene definitions as ordinary Python modules/classes. Do not introduce a required JSON scene format. New scenes should be discoverable from the project-root `scenes/` directory by default, or a configured alternative, without editing engine or viewer internals.
+
+## If you want to create a scene
+
+Read [AGENTS_USER.md](AGENTS_USER.md) first. Copy the [scene template](scenes/_template/scene.py)
+into a named scene folder, or use [Moon Drift](scenes/moon_drift/scene.py) to see how
+local helper modules and image assets fit together. Start by editing the scene
+package and use the headless commands in the author guide to verify it.
 
 ## Architecture requirements
 
@@ -19,7 +26,7 @@ Keep scene definitions as ordinary Python modules/classes. Do not introduce a re
 - Make layers ordered and compositing rules explicit. Effects are optional components, not hidden behavior in the renderer.
 - Put reusable 2D rasterization primitives (lines, paths/curves, and shapes) in the graphics layer. Scene scripts provide their own math, geometry, timing, and behavior; do not add scene-specific formulas to core graphics code.
 - Route pygame events through typed scene messages. Keep button gestures, key down/up, grid and viewport resizing, and scene help backend independent. Live scenes keep their model and clock across resizing. Continuous playback is the default. Repeat preview and clip looping are independent controls.
-- Share the Pillow image converter between the CLI and the texture API. Decode and convert assets during scene configuration or initialization. Keep textures immutable across model checkpoints, and use `stamp` when drawing them. Use explicit asset paths until scene directory support is designed.
+- Share the Pillow image converter between the CLI and the texture API. Decode and convert assets during scene configuration or initialization. Keep textures immutable across model checkpoints, and use `stamp` when drawing them. Resolve packaged assets through `Scene.asset_path()` during setup. Keep CLI-supplied external paths explicit.
 - Write math fields and individual glyph changes to the logical cell buffers. Use opt-in dithering when mapping brightness to characters; explicit glyphs retain their identity.
 - Keep simulation ticks, viewer presentation, and output frame rate independent. Replay recordings from model checkpoints so presentation delays do not get baked into MP4s. Treat scene model values, shared arrays, and scene instances as immutable across updates. Use `Context.random` to derive seeded streams. Keep event counts and seeds in immutable model state.
 - Allow cell grids to exceed pixel dimensions and keep pointer mapping tied to the actual raster geometry. Use configurable subcell coverage where smooth motion matters, with unchanged glyph identity across positions.
@@ -37,7 +44,7 @@ Keep scene definitions as ordinary Python modules/classes. Do not introduce a re
 
 ### Add a scene
 
-1. Create a standalone Python module under the project-root `scenes/` directory (or configured alternative). Expose a zero-argument `create_scene()` factory.
+1. Create `scenes/<name>/scene.py` with a zero-argument `create_scene()` factory. Put local helpers beside it and bundled assets in `assets/`.
 2. Implement the scene factory/protocol and Elm Architecture model, messages, update, view, and optional commands.
 3. Keep scene-specific math and object behavior in the scene or reusable scene components; do not add scene-specific branches to the core renderer.
 4. Add focused tests when the scene demonstrates reusable engine behavior or deterministic transitions.

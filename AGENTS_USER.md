@@ -6,9 +6,9 @@ conventions live in [AGENTS.md](AGENTS.md).
 
 ## Create and check a scene
 
-1. Put a normal Python file in `scenes/` or use `--scenes PATH` to point at
-   a separate scene directory. Expose `create_scene()` returning a
-   `Scene[Model]` subclass. Use the filename stem in CLI commands.
+1. Copy `scenes/_template/` to `scenes/<name>/` and edit `scene.py`. Expose
+   `create_scene()` returning a `Scene[Model]` subclass. Use the directory
+   name in CLI commands. Use `--scenes PATH` for a separate scene root.
 2. Store state in an immutable model. Implement `init`, `update`, and
    `view`. Handle `Tick` and any needed pointer, key, or resize events
    in `update`. Use `view` to produce back-to-front layers.
@@ -24,7 +24,9 @@ conventions live in [AGENTS.md](AGENTS.md).
    pixels to make the resulting glyphs readable.
 
 ```sh
+cp -R scenes/_template scenes/my_scene
 uv run ascii-animation list
+NON_INTERACTIVE=1 uv run ascii-animation inspect my_scene --at 0.5
 NON_INTERACTIVE=1 uv run ascii-animation inspect interference --at 0.72 \
   --png frame.png --text frame.txt
 NON_INTERACTIVE=1 uv run ascii-animation --tick-rate 120 \
@@ -65,32 +67,32 @@ the stream deliberately, so rendering extra frames does not change motion.
 
 ## Use an image as a texture
 
-Pass an explicit path through a scene option. Call the loader during setup
-and keep the resulting immutable texture on the configured scene or model.
-Use design coordinates to place it in the view.
+Put the file in your scene's `assets/` folder and use `self.asset_path()`
+during setup. Keep the resulting immutable texture on the configured scene
+or model. Use design coordinates to place it in the view. Put Python helpers
+beside `scene.py` and import them with `from .helper import ...`.
 
 ```python
-from pathlib import Path
-
 from ascii_animation import ImageOptions, load_texture
 
-# In configure(self, options)
-self.asset = load_texture(
-    Path(options["asset"]),
+# In init(self, ctx) or configure(self, options)
+texture = load_texture(
+    self.asset_path("poster.png"),
     ImageOptions(cols=48, fit="contain", color_mode="both", dithering="ordered"),
 )
 
-# In view(self, model, ctx)
+# In view(self, model, ctx), with the stored texture
 art = ctx.frame()
 layout = ctx.layout()
-self.asset.stamp(art, *layout.cell(8, 4), cols=layout.cell(40, 0)[0])
+texture.stamp(art, *layout.cell(8, 4), cols=layout.cell(40, 0)[0])
 ```
 
-Use `--scene-option asset=/path/to/image.png` when invoking a scene that
-declares the option. Convert with `asciify` to inspect the palette and
-silhouette first. Choose a transparent PNG or GIF when the scene should
-show through the background. Keep scene discovery as a single Python file
-with explicit asset paths until the folder format is introduced.
+See [Moon Drift](scenes/moon_drift/scene.py) for a complete example with
+`motion.py` and a transparent PNG. Use `self.scene_path("data/config.json")`
+for package data outside `assets/`. For an optional external image, declare
+a scene option and pass its path explicitly to `load_texture`. Avoid
+working-directory-dependent asset lookup. Restart the viewer after editing
+package Python files because it imports each package once per process.
 
 ## Minimal math scene
 

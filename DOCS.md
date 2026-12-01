@@ -1,7 +1,7 @@
 # Scene authoring guide
 
-A scene file in `scenes/` exposes `create_scene()` and returns a subclass of
-`Scene[Model]`. Its public API lives in `ascii_animation`,
+A scene package in `scenes/<name>/` has a `scene.py` entry point. Its
+`create_scene()` returns a subclass of `Scene[Model]`. Its public API lives in `ascii_animation`,
 `ascii_animation.graphics`, `ascii_animation.effects`, and
 `ascii_animation.particles`. The viewer, inspector, and exporter share the
 same character frames.
@@ -221,8 +221,7 @@ Use `graphics` for `line`, `polyline`, `curve`, `bezier`, `polygon`,
 functions write to the supplied frame. `frame.compose` blends layers and
 `tone.paint_intensity` writes a field without needing a scene context.
 `particles.draw_particles` plots the particles alive at a supplied time.
-`discovery.discover` lists scene files and `load_scene` calls the selected
-trusted factory. The `video` module exposes `timed_frames` and `encode`.
+`discovery.discover` lists scene packages and legacy Python files. `load_scene` calls the selected trusted factory. The `video` module exposes `timed_frames` and `encode`.
 `looping.loop_frames` applies a seam to an iterable with a declared length.
 `raster.raster_sample` resolves a frame or blend to pixels.
 
@@ -584,6 +583,64 @@ texture = convert_image(
 image.close()
 ```
 
-Scene folders and automatic relative asset resolution are deferred. Pass an
-explicit path for now. Current scene discovery continues to load Python
-files by their filename stems.
+## Scene package layout
+
+Use the directory name as the scene name. The entry point is always
+`scene.py`. An optional `__init__.py` can initialize the package, and
+helper modules are imported with relative Python syntax. Packages with
+the same name in different roots have isolated imports.
+
+```text
+scenes/moon_drift/
+  __init__.py
+  scene.py
+  motion.py
+  assets/
+    moon.png
+```
+
+`load_scene(path)` accepts the folder, its entry file, or a legacy
+`<name>.py` file. If a scene root contains both a package and a legacy file
+with the same name, the package wins. Names starting with `_` or `.` are
+hidden from discovery. Package code is imported once per process. Restarting
+a scene resets its model. Restart the viewer to pick up edits to its code.
+
+Once discovery creates the scene, `self.scene_dir` is its resolved directory.
+`self.scene_path(relative)` resolves data relative to the scene directory.
+`self.asset_path(relative)` resolves inside its `assets/` child. Use them
+in `configure` and `init`, after the factory has returned. The viewer and
+headless commands can run from any working directory. Absolute paths and
+paths that leave the designated directory are rejected by these methods.
+CLI-supplied external assets can be opened by passing their explicit paths
+to the loader.
+
+```python
+from ascii_animation import ImageOptions, load_texture
+
+from .motion import moon_center
+
+# In init(self, ctx)
+moon = load_texture(self.asset_path("moon.png"), ImageOptions(cols=48))
+
+# In view(self, model, ctx), using the saved texture
+x, y = ctx.layout().cell(*moon_center(model.time))
+moon.stamp(layer_frame, x, y, cols=30)
+```
+
+## Loop HUD controls
+
+The repeat HUD shows scene playhead versus total source length. **Cycle**
+reports the wall time between repeat joins at the current playback speed,
+excluding the overlapped opening. FPS shows measured viewer presentation
+rate, independent of export FPS and the simulation tick rate.
+
+**Fade - / +** or **, / .** change the requested overlap. Use
+`view --loop-fade-step` or `ASCII_LOOP_FADE_STEP` to set its increment.
+The HUD also shows the applied overlap when the curve is `cut` or when the
+fade is clamped. If repeat is on, adjustments affect the current preview
+and are recorded as playback checkpoints. The **Clip loop** toggle and
+current fade settings still control how a saved file's seam is encoded.
+
+```sh
+uv run ascii-animation view moon_drift --loop --loop-fade 0.8 --loop-fade-step 0.2
+```

@@ -26,6 +26,13 @@ class Player[M]:
         if not math.isfinite(self.speed) or self.speed <= 0:
             raise ValueError("Playback speed must be finite and positive")
 
+    @property
+    def cycle_seconds(self) -> float | None:
+        """Return wall seconds between joins, excluding the overlapped opening."""
+        if self.loop is None:
+            return None
+        return (self.duration - self.loop.overlap(self.duration)) / self.speed
+
     def fork(self) -> Player[M]:
         """Take a reusable checkpoint of both sides of playback."""
         snapshot = Player(

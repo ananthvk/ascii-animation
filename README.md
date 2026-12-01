@@ -34,8 +34,11 @@ looping playback. **Clip loop** independently applies the seam to exported
 clips and recordings. **Ease** cycles through sine, linear, smoothstep, and
 cut. **AA** toggles subcell smoothing for scenes that use it. Use **Space**
 to play or pause, **Home** to restart, and **Left/Right** to switch scenes.
-Press **?** for controls or **Esc** to close help or quit. **H** hides or restores
-the engine HUD. **F11** toggles fullscreen. **+ / −** adjust playback speed by
+Press **?** for controls or **Esc** to close help or quit. While repeating,
+the HUD shows the playhead and total source duration, the effective period
+between repeats, and measured preview FPS. Use **Fade - / +** or **, / .**
+to change the overlap. `view --loop-fade-step` sets the step (0.1 seconds
+by default). **H** hides or restores the engine HUD. **F11** toggles fullscreen. **+ / −** adjust playback speed by
 0.25× per press by default. The HUD shows the current speed and cell grid.
 
 Use **Grid - / Grid +** or **[ / ]** to change the number of ASCII cells.
@@ -117,7 +120,7 @@ pointer or keyboard input via `--events`.
 | Scene selection | `ASCII_SCENE` |
 | Inspect | `ASCII_AT`, `ASCII_FRAME`, `ASCII_PNG`, `ASCII_TEXT`, `ASCII_EVENTS` |
 | Export | `ASCII_DURATION`, `ASCII_OUTPUT`, `ASCII_EVENTS`, `ASCII_FFMPEG`, `ASCII_OVERWRITE`, `ASCII_LOOP`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |
-| View | `ASCII_DURATION`, `ASCII_EXPORT_DIR`, `ASCII_EXPORT_WIDTH`, `ASCII_EXPORT_HEIGHT`, `ASCII_FFMPEG`, `ASCII_LOOP`, `ASCII_LOOP_EXPORT`, `ASCII_LOOP_FADE`, `ASCII_LOOP_EASE` |
+| View | `ASCII_DURATION`, `ASCII_EXPORT_DIR`, `ASCII_EXPORT_WIDTH`, `ASCII_EXPORT_HEIGHT`, `ASCII_FFMPEG`, `ASCII_LOOP`, `ASCII_LOOP_EXPORT`, `ASCII_LOOP_FADE`, `ASCII_LOOP_FADE_STEP`, `ASCII_LOOP_EASE` |
 
 For grayscale, use `--monochrome`. Logs go to stderr as JSON. Set
 `ASCII_LOG_FORMAT=text` to make them easier to read interactively.
@@ -128,9 +131,22 @@ See [DOCS.md](DOCS.md) for the scene API, inputs, and examples for each helper.
 Use [AGENTS_USER.md](AGENTS_USER.md) to guide an agent that is writing animations
 with the library.
 
-Add a trusted Python file to `scenes/`, exposing a zero-argument `create_scene()`
-that returns a `Scene` subclass. Run it by filename stem. Use `--scenes` or
-`ASCII_SCENES` to point the engine at another directory.
+Copy `scenes/_template/` to `scenes/<name>/`, then edit its `scene.py`.
+That file exposes a zero-argument `create_scene()` factory that returns a
+`Scene` subclass. Run it by directory name. Use `--scenes` or `ASCII_SCENES`
+to point the engine at another scene root.
+
+```text
+scenes/<name>/
+  scene.py
+  motion.py
+  assets/
+    poster.png
+```
+
+Use `from .motion import ...` for local helpers and
+`self.asset_path("poster.png")` during setup. The bundled `moon_drift` scene
+demonstrates this pattern. Legacy single-file scenes still load by stem.
 
 - `init(ctx)` creates the model. Use `ctx.random` to derive deterministic random streams for this scene.
 - `update(model, msg)` returns a `Transition` with the next model. Messages
@@ -152,7 +168,7 @@ that returns a `Scene` subclass. Run it by filename stem. Use `--scenes` or
 - Apply effects with `Layer(frame, effects=(Glow(),))`. Effects run in order
   before a layer is composited. Use `channels="foreground"`, `"background"`,
   or `"both"` to select the affected planes. Use `Particle` and `draw_particles` for
-  time-based motion and fading. See `scenes/embers.py` for both examples.
+  time-based motion and fading. See `scenes/embers/scene.py` for both examples.
 
 Each layer cell contains a character, foreground and background RGB, and two
 alpha channels. `Frame.put` sets the whole cell. A layer's `over` or `add` mode
