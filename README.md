@@ -316,3 +316,7 @@ The hook checks Ruff formatting, Ruff lint, and strict mypy. `task check` also
 runs the focused pytest suite and spelling checks. See
 [PLAN.md](PLAN.md) for design, [STEPS.md](STEPS.md) for implementation checkpoints,
 and [AGENTS.md](AGENTS.md) for contribution guidance.
+
+## AI use disclosure
+
+100% of this project was built using AI agents.
