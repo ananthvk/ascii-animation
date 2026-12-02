@@ -319,4 +319,5 @@ and [AGENTS.md](AGENTS.md) for contribution guidance.
 
 ## AI use disclosure
 
-100% of this project was built using AI agents.
+100% of this project was built using Codex agents running GPT-6.2-Sol with high
+reasoning effort.
