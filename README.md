@@ -317,6 +317,10 @@ runs the focused pytest suite and spelling checks. See
 [PLAN.md](PLAN.md) for design, [STEPS.md](STEPS.md) for implementation checkpoints,
 and [AGENTS.md](AGENTS.md) for contribution guidance.
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
 ## AI use disclosure
 
 100% of this project was built using Codex agents running GPT-6.2-Sol with high
