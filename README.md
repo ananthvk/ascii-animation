@@ -10,6 +10,16 @@ interactively in pygame, inspect the character grid, and export MP4 clips.
 | [![Lotus flowers and rain on a pond](examples/previews/lotus_pond.gif)](examples/lotus_pond.mp4) | [![A moonlit waterfall and valley](examples/previews/moon_valley.gif)](examples/moon_valley.mp4) | [![Fireworks over a harbor and suspension bridge](examples/previews/fireworks.gif)](examples/fireworks.mp4) |
 | [Full MP4](examples/lotus_pond.mp4) | [Full MP4](examples/moon_valley.mp4) | [15-second loop MP4](examples/fireworks.mp4) |
 
+| Glasswater Aquarium | Tidal Lanterns | Zen Garden |
+| :---: | :---: | :---: |
+| [![Koi and tetras swimming among aquarium plants](examples/previews/glasswater.gif)](examples/glasswater.mp4) | [![Lanterns floating on a moonlit sea](examples/previews/tidal_lanterns.gif)](examples/tidal_lanterns.mp4) | [![Raked sand and mossy stones in a quiet garden](examples/previews/zen_garden.gif)](examples/zen_garden.mp4) |
+| [Full MP4](examples/glasswater.mp4) | [Full MP4](examples/tidal_lanterns.mp4) | [Full MP4](examples/zen_garden.mp4) |
+
+| Alpine Observatory | Snowglobe |
+| :---: | :---: |
+| [![An observatory under a mountain night sky](examples/previews/alpine_observatory.gif)](examples/alpine_observatory.mp4) | [![Slow snowfall around a lamplit cabin inside a glass globe](examples/previews/snowglobe.gif)](examples/snowglobe.mp4) |
+| [Full MP4](examples/alpine_observatory.mp4) | [Full MP4](examples/snowglobe.mp4) |
+
 ## Quick start
 
 ```sh
@@ -171,6 +181,23 @@ uv run ascii-animation --no-hud view glasswater
 uv run ascii-animation --display-mode glyphs view glasswater
 NON_INTERACTIVE=1 uv run ascii-animation export glasswater --duration 24 \
   --fps 30 --loop --loop-ease cut -o glasswater.mp4
+```
+
+## Quiet loops
+
+Press **F** in any of these four scenes to cycle Cells, Glyphs, and Outline.
+
+| Scene | What to watch for |
+| --- | --- |
+| `tidal_lanterns` | Amber lanterns bob on moonlit water. |
+| `zen_garden` | Autumn leaves drift over sand raked around mossy stones. |
+| `alpine_observatory` | An aurora drifts above snowy peaks and a small observatory. |
+| `snowglobe` | Snow falls around a tiny cabin with a golden window. |
+
+```sh
+uv run ascii-animation --no-hud view snowglobe
+NON_INTERACTIVE=1 uv run ascii-animation export snowglobe --duration 8 \
+  --fps 24 --loop --loop-ease cut -o snowglobe.mp4
 ```
 
 ## Convert an image

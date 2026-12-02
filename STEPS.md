@@ -247,3 +247,13 @@ This checklist is the continuation point for implementation. Update it as work l
   saturated, bold ink in Glyphs mode.
 - [x] Review color and glyph PNGs, text frames, and a scripted feeding
   contact sheet. Verify the loop seam and export at 30 FPS.
+- [x] Add the 24-second MP4 and a looping GIF to the README gallery.
+
+## Bundled scenes: Quiet loops
+
+- [x] Add Tidal Lanterns, Zen Garden, Alpine Observatory, and Snowglobe.
+  Each offers Cells, Glyphs, and Outline modes.
+- [x] Inspect PNG and plain-text frames across the loops. Exercise the
+  viewer's **F** shortcut with SDL's dummy display driver.
+- [x] Export the four eight-second loops and add their MP4s and animated
+  GIFs to the README gallery.
